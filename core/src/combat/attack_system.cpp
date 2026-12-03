@@ -375,7 +375,10 @@ namespace advanced_platformer
                 {
                     continue;
                 }
-                const bool pressed = attackPressed(actor.intentions, slot);
+                const bool pressed =
+                    attackPressed(actor.intentions, slot) ||
+                    (slot == AttackSlot::Secondary && !actor.primaryAttack.has_value() &&
+                     actor.intentions.primaryAttackPressed);
                 if (auto* bite = std::get_if<BiteAttack>(&*attack))
                 {
                     updateBiteAttack(actor, *bite, pressed, world, requests, deltaTime);

@@ -68,6 +68,27 @@ TEST_CASE("A bite uses windup active and recovery phases", "[combat][bite]")
         advanced_platformer::BitePhase::Ready);
 }
 
+TEST_CASE(
+    "A primary press uses the secondary bite while the primary slot is empty",
+    "[combat][bite]")
+{
+    advanced_platformer::World world;
+    advanced_platformer::Actor attacker = tests::ActorBuilder::sized({12.0F, 12.0F})
+                                              .at({10.0F, 10.0F})
+                                              .platforming()
+                                              .withHealth(3, 3)
+                                              .onTeam(advanced_platformer::Team::Player)
+                                              .withSecondary(advanced_platformer::BiteAttack{});
+    attacker.intentions.primaryAttackPressed = true;
+    const advanced_platformer::ActorId attackerId = world.addActor(attacker);
+    advanced_platformer::WorldRequests requests;
+
+    advanced_platformer::updateAttacks(world, requests, 0.1F);
+    REQUIRE(
+        tests::component<advanced_platformer::BiteAttack>(world, attackerId).phase ==
+        advanced_platformer::BitePhase::Windup);
+}
+
 TEST_CASE("A ready bite is harmless and never lunges", "[combat][bite]")
 {
     advanced_platformer::World world;

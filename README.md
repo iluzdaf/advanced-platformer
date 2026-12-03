@@ -137,7 +137,7 @@ build/mac-debug/advanced_platformer --seed 24 --bot playtest/assets --level 8 --
 | Move                                                | A and D, or the left and right arrow keys |
 | Jump                                                | W, Up, or Space                           |
 | Aim                                                 | Mouse                                     |
-| Shoot the equipped gun                              | Left mouse button                         |
+| Shoot the equipped gun, or bite with no gun         | Left mouse button                         |
 | Bite                                                | Right mouse button                        |
 | Collect an item                                     | Walk over it                              |
 | Open or close the inventory (pauses the game)       | Q, or click the bag at the bottom-left    |
