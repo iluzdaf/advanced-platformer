@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <optional>
 #include <string>
 
@@ -63,6 +64,7 @@ namespace advanced_platformer
         std::optional<Attack> primaryAttack;
         std::optional<Attack> secondaryAttack;
         std::optional<EquippedWeapon> equippedWeapon;
+        std::map<ItemId, RangedWeapon> gunsPutAway;
         std::optional<NpcBrain> brain;
         std::optional<NpcPerception> perception;
         std::optional<NpcMachine> machine;

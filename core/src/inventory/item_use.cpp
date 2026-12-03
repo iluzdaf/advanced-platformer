@@ -30,6 +30,20 @@ namespace advanced_platformer
         holsterWeapon(actor);
         actor.equippedWeapon = EquippedWeapon{weapon.id, std::move(actor.primaryAttack)};
         actor.primaryAttack = weapon.weapon;
+        const auto putAway = actor.gunsPutAway.find(weapon.id);
+        if (putAway == actor.gunsPutAway.end())
+        {
+            return;
+        }
+        if (actor.primaryAttack.has_value())
+        {
+            if (auto* gun = std::get_if<RangedWeapon>(&*actor.primaryAttack))
+            {
+                gun->phase = putAway->second.phase;
+                gun->phaseTimeRemaining = putAway->second.phaseTimeRemaining;
+            }
+        }
+        actor.gunsPutAway.erase(putAway);
     }
 
     void holsterWeapon(Actor& actor)
@@ -37,6 +51,14 @@ namespace advanced_platformer
         if (!actor.equippedWeapon.has_value())
         {
             return;
+        }
+        if (actor.primaryAttack.has_value())
+        {
+            if (const auto* gun = std::get_if<RangedWeapon>(&*actor.primaryAttack);
+                gun != nullptr && gun->phase != RangedPhase::Ready)
+            {
+                actor.gunsPutAway[actor.equippedWeapon->item] = *gun;
+            }
         }
         actor.primaryAttack = std::move(actor.equippedWeapon->holstered);
         actor.equippedWeapon.reset();
@@ -55,14 +77,6 @@ namespace advanced_platformer
                 return wasEquipped;
             }
             equipWeapon(actor, definition);
-            if (actor.primaryAttack.has_value())
-            {
-                if (auto* gun = std::get_if<RangedWeapon>(&*actor.primaryAttack))
-                {
-                    gun->phase = RangedPhase::Recovery;
-                    gun->phaseTimeRemaining = gun->recoveryDuration;
-                }
-            }
             return true;
         }
     }

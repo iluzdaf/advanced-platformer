@@ -133,22 +133,22 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "A gun drawn from the bag recovers before its first shot, so drawing it again skips nothing",
+    "A gun put away mid-recovery keeps its recovery, so drawing it again skips nothing",
     "[combat][weapon][inventory]")
 {
     advanced_platformer::World world = makeWorld(3);
     REQUIRE(advanced_platformer::useItem(world, world.playerId(), 0));
     step(world, true, 0.01F);
-    REQUIRE(world.projectiles().empty());
+    REQUIRE(world.projectiles().size() == 5);
+
+    REQUIRE(advanced_platformer::useItem(world, world.playerId(), 0));
+    REQUIRE(advanced_platformer::useItem(world, world.playerId(), 0));
+    step(world, true, 0.01F);
+    REQUIRE(world.projectiles().size() == 5);
 
     step(world, false, 1.0F);
     step(world, true, 0.01F);
-    REQUIRE(world.projectiles().size() == 5);
-
-    REQUIRE(advanced_platformer::useItem(world, world.playerId(), 0));
-    REQUIRE(advanced_platformer::useItem(world, world.playerId(), 0));
-    step(world, true, 0.01F);
-    REQUIRE(world.projectiles().size() == 5);
+    REQUIRE(world.projectiles().size() == 10);
 }
 
 TEST_CASE("A gun without its ammo in the bag cannot be equipped", "[combat][weapon][inventory]")

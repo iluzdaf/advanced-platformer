@@ -178,7 +178,8 @@ team, and life state, plus optional components.
 
 - Attack components need a non-neutral team for opponent filtering.
 - A gun is an item with a `weapon`, a `RangedWeapon`, and the item it spends as `ammo`.
-  `useItem` equips it in recovery, so putting a gun away and back cannot skip its recovery.
+  `useItem` equips it. A gun put away mid-shot or mid-recovery keeps that phase in
+  `gunsPutAway` until it is drawn again, so a swap cannot skip its recovery.
   `EquippedWeapon` holds the primary attack it replaced, which `holsterWeapon` brings back when the gun is used again or `updateAttacks` finds no ammo
   left. Each shot of the primary attack spends one ammo while a gun is equipped, and the
   equipped gun carries over to the next level and through a hot reload. A pickup of a gun
