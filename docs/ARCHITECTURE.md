@@ -178,8 +178,8 @@ team, and life state, plus optional components.
 
 - Attack components need a non-neutral team for opponent filtering.
 - A gun is an item with a `weapon`, a `RangedWeapon`, and the item it spends as `ammo`.
-  `useItem` equips it. A gun put away mid-shot or mid-recovery keeps that phase in
-  `gunsPutAway` until it is drawn again, so a swap cannot skip its recovery.
+  `useItem` equips it. A gun put away mid-shot or mid-recovery keeps the seconds it still needs
+  before it can fire in `gunRecoveryLeft` until it is drawn again, so a swap cannot skip its recovery.
   `Actor::equippedWeapon` names the gun in the primary attack slot, and `holsterWeapon` empties
   that slot when the gun is used again or `updateAttacks` finds no ammo left, so an actor that
   equips guns has no primary attack of its own: the player's primary attack comes only from the guns it picks up. While the primary slot is empty, a primary press uses the secondary attack, so the player's one fire button bites until a gun is drawn. Each shot of the primary attack spends one ammo while a gun is equipped, and the

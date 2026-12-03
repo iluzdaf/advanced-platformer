@@ -29,8 +29,8 @@ namespace advanced_platformer
         holsterWeapon(actor);
         actor.equippedWeapon = weapon;
         actor.primaryAttack = world.itemDefinition(weapon).weapon;
-        const auto putAway = actor.gunsPutAway.find(weapon);
-        if (putAway == actor.gunsPutAway.end())
+        const auto recoveryLeft = actor.gunRecoveryLeft.find(weapon);
+        if (recoveryLeft == actor.gunRecoveryLeft.end())
         {
             return;
         }
@@ -38,11 +38,11 @@ namespace advanced_platformer
         {
             if (auto* gun = std::get_if<RangedWeapon>(&*actor.primaryAttack))
             {
-                gun->phase = putAway->second.phase;
-                gun->phaseTimeRemaining = putAway->second.phaseTimeRemaining;
+                gun->phase = RangedPhase::Recovery;
+                gun->phaseTimeRemaining = recoveryLeft->second;
             }
         }
-        actor.gunsPutAway.erase(putAway);
+        actor.gunRecoveryLeft.erase(recoveryLeft);
     }
 
     void holsterWeapon(Actor& actor)
@@ -56,7 +56,9 @@ namespace advanced_platformer
             if (const auto* gun = std::get_if<RangedWeapon>(&*actor.primaryAttack);
                 gun != nullptr && gun->phase != RangedPhase::Ready)
             {
-                actor.gunsPutAway[*actor.equippedWeapon] = *gun;
+                actor.gunRecoveryLeft[*actor.equippedWeapon] =
+                    gun->phaseTimeRemaining +
+                    (gun->phase == RangedPhase::Shoot ? gun->recoveryDuration : 0.0F);
             }
         }
         actor.primaryAttack.reset();

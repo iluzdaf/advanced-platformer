@@ -58,7 +58,7 @@ namespace advanced_platformer
         std::optional<Attack> primaryAttack;
         std::optional<Attack> secondaryAttack;
         std::optional<ItemId> equippedWeapon;
-        std::map<ItemId, RangedWeapon> gunsPutAway;
+        std::map<ItemId, float> gunRecoveryLeft;
         std::optional<NpcBrain> brain;
         std::optional<NpcPerception> perception;
         std::optional<NpcMachine> machine;
