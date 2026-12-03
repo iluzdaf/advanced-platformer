@@ -346,10 +346,7 @@ namespace advanced_platformer
                 pounce.actorsHit.push_back(target.id);
             }
         }
-    }
 
-    namespace
-    {
         std::optional<ItemId> ammoSpentBy(const World& world, const Actor& actor, AttackSlot slot)
         {
             if (slot != AttackSlot::Primary || !actor.equippedWeapon.has_value())
