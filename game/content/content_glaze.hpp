@@ -102,6 +102,7 @@ namespace advanced_platformer
         std::optional<bool> breaksTiles;
         std::optional<int> projectilesPerShot;
         std::optional<float> spreadDegrees;
+        std::optional<bool> pierces;
         std::optional<SpriteJson> sprite;
     };
 

@@ -250,16 +250,16 @@ A component object may leave out any field to keep its default, so `{}` is all d
 Where a field takes one of several forms, as `movement`, the attacks and positions do, the
 key names the form and its value is that form's object.
 
-| Component        | Fields (default)                                                                                                                                                                                                                                      |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `platformer`     | `maximumSpeed` (100), `groundAcceleration` (800), `airAcceleration` (400), `groundDeceleration` (1000), `jumpSpeed` (240), `gravity` (800), `jumpReleaseGravity` (1600), `maximumFallSpeed` (600), `coyoteDuration` (0.1), `jumpBufferDuration` (0.1) |
-| `flying`         | `speed` (60)                                                                                                                                                                                                                                          |
-| `surfaceClimb`   | `speed` (60)                                                                                                                                                                                                                                          |
-| `senses`         | `noticeDistance` (96), `targetMemoryDuration` (1.5), `searchDuration` (2), `standoffDistance` (48)                                                                                                                                                    |
-| attack `bite`    | `damage` (1), `hitboxSize` ([10, 8]), `reach` (4), `windupDuration` (0.12), `activeDuration` (0.08), `recoveryDuration` (0.3)                                                                                                                         |
-| attack `ranged`  | `damage` (1), `projectileSize` ([4, 2]), `projectileSpeed` (180), `projectileLifetime` (2), `shootDuration` (0.15), `recoveryDuration` (0.2), `breaksTiles` (false), `projectilesPerShot` (1), `spreadDegrees` (0, fanned evenly across), `sprite`    |
-| attack `contact` | `damage` (1), `knockback` (none): `speed` (150), `lift` (120), the push away from the attacker and the lift, in pixels per second. Damages while held.                                                                                                |
-| attack `pounce`  | `damage` (1), `knockback` (none), `speed` (200), `lift` (120), `range` (64), `recoveryDuration` (0.5). Needs `platformer`; damages while in the air.                                                                                                  |
+| Component        | Fields (default)                                                                                                                                                                                                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `platformer`     | `maximumSpeed` (100), `groundAcceleration` (800), `airAcceleration` (400), `groundDeceleration` (1000), `jumpSpeed` (240), `gravity` (800), `jumpReleaseGravity` (1600), `maximumFallSpeed` (600), `coyoteDuration` (0.1), `jumpBufferDuration` (0.1)                                                                                |
+| `flying`         | `speed` (60)                                                                                                                                                                                                                                                                                                                         |
+| `surfaceClimb`   | `speed` (60)                                                                                                                                                                                                                                                                                                                         |
+| `senses`         | `noticeDistance` (96), `targetMemoryDuration` (1.5), `searchDuration` (2), `standoffDistance` (48)                                                                                                                                                                                                                                   |
+| attack `bite`    | `damage` (1), `hitboxSize` ([10, 8]), `reach` (4), `windupDuration` (0.12), `activeDuration` (0.08), `recoveryDuration` (0.3)                                                                                                                                                                                                        |
+| attack `ranged`  | `damage` (1), `projectileSize` ([4, 2]), `projectileSpeed` (180), `projectileLifetime` (2), `shootDuration` (0.15), `recoveryDuration` (0.2), `breaksTiles` (false), `projectilesPerShot` (1), `spreadDegrees` (0, fanned evenly across), `pierces` (false: passes through each opponent it hits, stopping only at a tile), `sprite` |
+| attack `contact` | `damage` (1), `knockback` (none): `speed` (150), `lift` (120), the push away from the attacker and the lift, in pixels per second. Damages while held.                                                                                                                                                                               |
+| attack `pounce`  | `damage` (1), `knockback` (none), `speed` (200), `lift` (120), `range` (64), `recoveryDuration` (0.5). Needs `platformer`; damages while in the air.                                                                                                                                                                                 |
 
 A `sprite`, here and for items, pickups and exits, has `position` and `size`, the atlas
 region, and `anchor`, `feet` (default) or `center`. A sprite draws at its region's size:
@@ -480,7 +480,9 @@ A gun names the item it spends as `ammo` and its shot as a [`ranged` attack](#ac
 }
 ```
 
-A gun has no other `effect`, and its `ammo` must be another item in `items.json`.
+A gun has no other `effect`, and its `ammo` must be another item in `items.json`. A gun drawn
+from the bag waits its `recoveryDuration` before its first shot, and a gun already in the bag is
+not picked up again.
 
 Saves, if added, should store item names: item IDs are assigned at load and can change.
 

@@ -70,7 +70,8 @@ namespace advanced_platformer
             for (const Actor& actor : world.actors())
             {
                 if (actor.life != LifeState::Alive || !actor.health.has_value() ||
-                    !areOpponents(projectile.team, actor.team) || projectile.owner == actor.id)
+                    !areOpponents(projectile.team, actor.team) || projectile.owner == actor.id ||
+                    std::ranges::contains(projectile.piercedActors, actor.id))
                 {
                     continue;
                 }
@@ -105,9 +106,6 @@ namespace advanced_platformer
     {
         requireSeconds(deltaTime, "Projectiles time step");
 
-        // The map belongs to GameLevel, not World, so breaks are not WorldRequests. They are
-        // still held back until every shot has been traced, so one shot cannot open a hole
-        // that a later shot in the same frame flies through.
         std::vector<Cell> brokenTiles;
         for (std::size_t index = 0; index < world.projectiles().size(); ++index)
         {
@@ -115,7 +113,13 @@ namespace advanced_platformer
             const glm::vec2 start = centerOf(projectile.bounds);
             const float travelTime = std::min(deltaTime, projectile.lifetimeRemaining);
             const glm::vec2 end = start + projectile.velocity * travelTime;
-            const ProjectileHit hit = findEarliestHit(map, world, projectile, start, end);
+            ProjectileHit hit = findEarliestHit(map, world, projectile, start, end);
+            while (projectile.pierces && hit.actor.has_value())
+            {
+                requests.damage(*hit.actor, projectile.damage);
+                projectile.piercedActors.push_back(*hit.actor);
+                hit = findEarliestHit(map, world, projectile, start, end);
+            }
             const glm::vec2 finalCenter = start + (end - start) * hit.segmentTime;
             projectile.bounds.topLeft = finalCenter - projectile.bounds.size * 0.5F;
 

@@ -115,6 +115,7 @@ namespace advanced_platformer
         weapon.breaksTiles = fields.breaksTiles.value_or(weapon.breaksTiles);
         weapon.projectilesPerShot = fields.projectilesPerShot.value_or(weapon.projectilesPerShot);
         weapon.spreadDegrees = fields.spreadDegrees.value_or(weapon.spreadDegrees);
+        weapon.pierces = fields.pierces.value_or(weapon.pierces);
         if (fields.sprite.has_value())
         {
             weapon.projectileSprite = spriteFrom(*fields.sprite);

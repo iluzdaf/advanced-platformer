@@ -55,6 +55,7 @@ namespace advanced_platformer
             projectile.team = actor.team;
             projectile.sprite = weapon.projectileSprite;
             projectile.breaksTiles = weapon.breaksTiles;
+            projectile.pierces = weapon.pierces;
             return projectile;
         }
 

@@ -43,6 +43,7 @@
         "ammo": "ammo",
         "ranged": {
           "damage": 3,
+          "pierces": true,
           "projectileSpeed": 420,
           "projectileLifetime": 0.9,
           "recoveryDuration": 1.0,

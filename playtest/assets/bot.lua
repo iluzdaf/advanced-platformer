@@ -85,10 +85,14 @@ local function fightNearest(snapshot, command)
     return command
 end
 
+local function alreadyCarriedGun(snapshot, item)
+    return (item == ShotgunItem or item == SniperItem) and (snapshot.carried[item] or 0) > 0
+end
+
 local function freeLoot(memory, snapshot, command)
     local nearest, nearestDistance
     for _, pickup in ipairs(snapshot.pickups) do
-        if pickup.breakableBelow ~= nil then
+        if pickup.breakableBelow ~= nil and not alreadyCarriedGun(snapshot, pickup.item) then
             local distance = snapshot.feet:distance(pickup.breakableBelow)
             if
                 distance <= LootShootDistance
@@ -353,6 +357,7 @@ return {
             for _, pickup in ipairs(snapshot.pickups) do
                 if
                     pickup.item == memory.freedItem
+                    and not alreadyCarriedGun(snapshot, pickup.item)
                     and pickup.breakableBelow == nil
                     and snapshot.feet:distance(pickup.feet) <= LootChaseDistance
                 then
@@ -415,7 +420,7 @@ return {
 
         loot = {
             description = "Entered while freedLootNearby: route to the pickup the bot shot "
-                .. "free while it stays within LootChaseDistance, doing the same on "
+                .. "free, unless it is a gun already in the bag, while it stays within LootChaseDistance, doing the same on "
                 .. "the way as travel.",
             update = function(_, snapshot, step, memory)
                 local pickup = nearestPickupOf(snapshot, memory.freedItem)

@@ -4,9 +4,11 @@
 #include <cstddef>
 #include <optional>
 #include <utility>
+#include <variant>
 
 #include "advanced_platformer/actor/actor.hpp"
 #include "advanced_platformer/actor/actor_id.hpp"
+#include "advanced_platformer/combat/combat.hpp"
 #include "advanced_platformer/inventory/inventory.hpp"
 #include "advanced_platformer/inventory/item.hpp"
 #include "advanced_platformer/world/world.hpp"
@@ -53,6 +55,14 @@ namespace advanced_platformer
                 return wasEquipped;
             }
             equipWeapon(actor, definition);
+            if (actor.primaryAttack.has_value())
+            {
+                if (auto* gun = std::get_if<RangedWeapon>(&*actor.primaryAttack))
+                {
+                    gun->phase = RangedPhase::Recovery;
+                    gun->phaseTimeRemaining = gun->recoveryDuration;
+                }
+            }
             return true;
         }
     }

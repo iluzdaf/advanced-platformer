@@ -38,6 +38,7 @@ namespace advanced_platformer
         bool breaksTiles = false;
         int projectilesPerShot = 1;
         float spreadDegrees = 0.0F;
+        bool pierces = false;
 
         RangedPhase phase = RangedPhase::Ready;
         float phaseTimeRemaining = 0.0F;
@@ -95,6 +96,8 @@ namespace advanced_platformer
         Team team = Team::Neutral;
         Sprite sprite;
         bool breaksTiles = false;
+        bool pierces = false;
+        std::vector<ActorId> piercedActors;
     };
 
     enum class ProjectileBurstCause

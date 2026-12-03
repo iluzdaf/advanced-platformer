@@ -68,17 +68,25 @@ namespace
             .projectilesPerShot;
     }
 
-    void pullTrigger(advanced_platformer::World& world)
+    void step(advanced_platformer::World& world, bool pressed, float deltaTime)
     {
         tests::player(world).intentions.aimDirection = {1.0F, 0.0F};
-        tests::player(world).intentions.primaryAttackPressed = true;
+        tests::player(world).intentions.primaryAttackPressed = pressed;
         advanced_platformer::WorldRequests requests;
-        advanced_platformer::updateAttacks(world, requests, 0.01F);
+        advanced_platformer::updateAttacks(world, requests, deltaTime);
         advanced_platformer::applyWorldRequests(world, requests);
-        tests::player(world).intentions.primaryAttackPressed = false;
-        advanced_platformer::WorldRequests recovery;
-        advanced_platformer::updateAttacks(world, recovery, 1.0F);
-        advanced_platformer::applyWorldRequests(world, recovery);
+    }
+
+    void pullTrigger(advanced_platformer::World& world)
+    {
+        step(world, true, 0.01F);
+        step(world, false, 1.0F);
+    }
+
+    void drawGun(advanced_platformer::World& world)
+    {
+        REQUIRE(advanced_platformer::useItem(world, world.playerId(), 0));
+        step(world, false, 1.0F);
     }
 }
 
@@ -105,7 +113,7 @@ TEST_CASE(
     "[combat][weapon][inventory]")
 {
     advanced_platformer::World world = makeWorld(2);
-    REQUIRE(advanced_platformer::useItem(world, world.playerId(), 0));
+    drawGun(world);
 
     pullTrigger(world);
     REQUIRE(world.projectiles().size() == 5);
@@ -124,6 +132,25 @@ TEST_CASE(
         tests::component<advanced_platformer::Inventory>(tests::player(world)).count(GunId) == 1);
 }
 
+TEST_CASE(
+    "A gun drawn from the bag recovers before its first shot, so drawing it again skips nothing",
+    "[combat][weapon][inventory]")
+{
+    advanced_platformer::World world = makeWorld(3);
+    REQUIRE(advanced_platformer::useItem(world, world.playerId(), 0));
+    step(world, true, 0.01F);
+    REQUIRE(world.projectiles().empty());
+
+    step(world, false, 1.0F);
+    step(world, true, 0.01F);
+    REQUIRE(world.projectiles().size() == 5);
+
+    REQUIRE(advanced_platformer::useItem(world, world.playerId(), 0));
+    REQUIRE(advanced_platformer::useItem(world, world.playerId(), 0));
+    step(world, true, 0.01F);
+    REQUIRE(world.projectiles().size() == 5);
+}
+
 TEST_CASE("A gun without its ammo in the bag cannot be equipped", "[combat][weapon][inventory]")
 {
     advanced_platformer::World world = makeWorld(0);
@@ -136,7 +163,7 @@ TEST_CASE("A gun without its ammo in the bag cannot be equipped", "[combat][weap
 TEST_CASE("A spread shot fans its projectiles evenly across the spread", "[combat][weapon]")
 {
     advanced_platformer::World world = makeWorld(1);
-    REQUIRE(advanced_platformer::useItem(world, world.playerId(), 0));
+    drawGun(world);
 
     pullTrigger(world);
 

@@ -6,6 +6,7 @@
 #include <glm/vec2.hpp>
 
 #include "advanced_platformer/actor/actor.hpp"
+#include "advanced_platformer/combat/combat.hpp"
 #include "advanced_platformer/inventory/inventory.hpp"
 #include "advanced_platformer/inventory/item.hpp"
 #include "advanced_platformer/physics/body.hpp"
@@ -26,7 +27,12 @@ namespace
         return {
             {1, "Coin", {}, 5},
             {2, "Potion", {}, 5, advanced_platformer::ItemEffect::Heal, 2},
-            {3, "Key", {}, 1}};
+            {3, "Key", {}, 1},
+            {.id = 4,
+             .name = "Gun",
+             .maximumStack = 1,
+             .weapon = advanced_platformer::RangedWeapon{},
+             .ammo = 1}};
     }
 
     advanced_platformer::Pickup pickupAt(
@@ -98,6 +104,23 @@ TEST_CASE(
     collect(world);
     REQUIRE(world.pickups().empty());
     REQUIRE(tests::component<advanced_platformer::Inventory>(tests::player(world)).count(1) == 5);
+}
+
+TEST_CASE("A gun already in the bag is not picked up again", "[world][pickups]")
+{
+    auto world = makeWorld();
+    tests::player(world).inventory = advanced_platformer::Inventory(3);
+    world.addPickup(pickupAt({18.0F, 20.0F}, {8.0F, 8.0F}, {4, 1}));
+    collect(world);
+    REQUIRE(world.pickups().empty());
+    world.addPickup(pickupAt({18.0F, 20.0F}, {8.0F, 8.0F}, {4, 1}));
+    collect(world);
+    REQUIRE(world.pickups().size() == 1);
+    REQUIRE(tests::component<advanced_platformer::Inventory>(tests::player(world)).count(4) == 1);
+    REQUIRE_FALSE(
+        tests::component<advanced_platformer::Inventory>(tests::player(world))
+            .slots()[1]
+            .has_value());
 }
 
 TEST_CASE(
