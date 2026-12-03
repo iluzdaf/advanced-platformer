@@ -3,12 +3,14 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
 #include <glm/vec2.hpp>
 
 #include "advanced_platformer/actor/actor.hpp"
+#include "advanced_platformer/combat/attack.hpp"
 #include "advanced_platformer/combat/attack_system.hpp"
 #include "advanced_platformer/combat/combat.hpp"
 #include "advanced_platformer/inventory/inventory.hpp"
@@ -56,16 +58,19 @@ namespace
                 .platforming()
                 .withHealth(3, 3)
                 .onTeam(advanced_platformer::Team::Player)
-                .withInventory(bag)
-                .withPrimary(advanced_platformer::RangedWeapon{}));
+                .withInventory(bag));
         return world;
     }
 
     int shotsPerPrimary(advanced_platformer::World& world)
     {
-        return std::get<advanced_platformer::RangedWeapon>(
-                   tests::player(world).primaryAttack.value_or(advanced_platformer::BiteAttack{}))
-            .projectilesPerShot;
+        const std::optional<advanced_platformer::Attack>& primary =
+            tests::player(world).primaryAttack;
+        if (!primary.has_value())
+        {
+            return 0;
+        }
+        return std::get<advanced_platformer::RangedWeapon>(*primary).projectilesPerShot;
     }
 
     void step(advanced_platformer::World& world, bool pressed, float deltaTime)
@@ -91,25 +96,23 @@ namespace
 }
 
 TEST_CASE(
-    "Using a gun from the bag equips it, and using it again brings back the first attack",
+    "Using a gun from the bag equips it, and using it again leaves the primary attack empty",
     "[combat][weapon][inventory]")
 {
     advanced_platformer::World world = makeWorld(4);
 
     REQUIRE(advanced_platformer::useItem(world, world.playerId(), 0));
     REQUIRE(tests::player(world).equippedWeapon.has_value());
-    REQUIRE(
-        tests::player(world).equippedWeapon.value_or(advanced_platformer::EquippedWeapon{}).item ==
-        GunId);
+    REQUIRE(tests::player(world).equippedWeapon == GunId);
     REQUIRE(shotsPerPrimary(world) == 5);
 
     REQUIRE(advanced_platformer::useItem(world, world.playerId(), 0));
     REQUIRE_FALSE(tests::player(world).equippedWeapon.has_value());
-    REQUIRE(shotsPerPrimary(world) == 1);
+    REQUIRE(shotsPerPrimary(world) == 0);
 }
 
 TEST_CASE(
-    "Each shot of a gun spends one ammo, and the first attack returns when the ammo runs out",
+    "Each shot of a gun spends one ammo, and the gun is put away when the ammo runs out",
     "[combat][weapon][inventory]")
 {
     advanced_platformer::World world = makeWorld(2);
@@ -127,7 +130,7 @@ TEST_CASE(
         tests::component<advanced_platformer::Inventory>(tests::player(world)).count(ShellsId) ==
         0);
     REQUIRE_FALSE(tests::player(world).equippedWeapon.has_value());
-    REQUIRE(shotsPerPrimary(world) == 1);
+    REQUIRE(shotsPerPrimary(world) == 0);
     REQUIRE(
         tests::component<advanced_platformer::Inventory>(tests::player(world)).count(GunId) == 1);
 }
@@ -157,7 +160,7 @@ TEST_CASE("A gun without its ammo in the bag cannot be equipped", "[combat][weap
 
     REQUIRE_FALSE(advanced_platformer::useItem(world, world.playerId(), 0));
     REQUIRE_FALSE(tests::player(world).equippedWeapon.has_value());
-    REQUIRE(shotsPerPrimary(world) == 1);
+    REQUIRE(shotsPerPrimary(world) == 0);
 }
 
 TEST_CASE("A spread shot fans its projectiles evenly across the spread", "[combat][weapon]")

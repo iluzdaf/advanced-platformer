@@ -28,12 +28,6 @@ namespace advanced_platformer
         int maximum = 1;
     };
 
-    struct EquippedWeapon
-    {
-        ItemId item = 0;
-        std::optional<Attack> holstered;
-    };
-
     enum class LifeState
     {
         Alive,
@@ -63,7 +57,7 @@ namespace advanced_platformer
         Team team = Team::Neutral;
         std::optional<Attack> primaryAttack;
         std::optional<Attack> secondaryAttack;
-        std::optional<EquippedWeapon> equippedWeapon;
+        std::optional<ItemId> equippedWeapon;
         std::map<ItemId, RangedWeapon> gunsPutAway;
         std::optional<NpcBrain> brain;
         std::optional<NpcPerception> perception;

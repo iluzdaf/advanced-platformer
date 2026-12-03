@@ -166,11 +166,11 @@ namespace advanced_platformer
             }
             if (live.equippedWeapon.has_value())
             {
-                const auto weapon = itemIds.find(live.equippedWeapon->item);
+                const auto weapon = itemIds.find(*live.equippedWeapon);
                 if (weapon != itemIds.end() &&
                     world.itemDefinition(weapon->second).weapon.has_value())
                 {
-                    equipWeapon(rebuilt, world.itemDefinition(weapon->second));
+                    equipWeapon(world, rebuilt, weapon->second);
                 }
             }
             if (rebuilt.brain.has_value() && live.brain.has_value())

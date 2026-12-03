@@ -17,6 +17,19 @@
       "icon": { "position": [32, 240], "size": [16, 16] },
       "maximumStack": 1
     },
+    "pistol": {
+      "name": "Pistol",
+      "icon": { "position": [176, 240], "size": [16, 16] },
+      "maximumStack": 1,
+      "weapon": {
+        "ammo": "ammo",
+        "ranged": {
+          "projectileLifetime": 0.9,
+          "breaksTiles": true,
+          "sprite": { "position": [32, 216], "size": [8, 4] }
+        }
+      }
+    },
     "shotgun": {
       "name": "Shotgun",
       "icon": { "position": [144, 240], "size": [16, 16] },

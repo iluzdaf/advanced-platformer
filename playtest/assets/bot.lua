@@ -21,11 +21,13 @@ local CellSize = 16
 local NoProgressSeconds = 4.0
 local UnstickSecondsLimit = 2.0
 local UnstickJumpSeconds = 0.5
+local PistolItem = "Pistol"
 local ShotgunItem = "Shotgun"
 local AmmoItem = "Ammo"
 local SniperItem = "Sniper"
 local ShotgunDistance = 64.0
 local SniperDistance = 96.0
+local BiteDistance = 24.0
 
 local function stillFor(memory, snapshot, step)
     local feet = snapshot.feet
@@ -56,18 +58,6 @@ local function targetDistance(snapshot)
     return target ~= nil and snapshot.center:distance(target) or nil
 end
 
-local function backAway(snapshot)
-    local target = snapshot.targetCenter
-    local away = target.x < snapshot.center.x and 1 or -1
-    return {
-        clearRoute = true,
-        direction = { x = away, y = 0 },
-        avoidLedges = true,
-        aimAt = target,
-        primaryAttackPressed = snapshot.facts.primaryReady,
-    }
-end
-
 local function drinkWhenLow(snapshot, command)
     local health = snapshot.health
     if health ~= nil and health.current <= 1 and health.current < health.maximum then
@@ -76,17 +66,35 @@ local function drinkWhenLow(snapshot, command)
     return command
 end
 
-local function fightNearest(snapshot, command)
+local function attack(snapshot, command)
     local target = snapshot.targetCenter
-    if target ~= nil and snapshot.facts.targetVisible then
-        command.aimAt = target
-        command.primaryAttackPressed = snapshot.facts.primaryReady
+    command.aimAt = target
+    command.primaryAttackPressed = snapshot.facts.primaryReady
+    command.secondaryAttackPressed = snapshot.facts.secondaryReady
+        and snapshot.center:distance(target) <= BiteDistance
+    return command
+end
+
+local function backAway(snapshot)
+    local target = snapshot.targetCenter
+    local away = target.x < snapshot.center.x and 1 or -1
+    return attack(snapshot, {
+        clearRoute = true,
+        direction = { x = away, y = 0 },
+        avoidLedges = true,
+    })
+end
+
+local function fightNearest(snapshot, command)
+    if snapshot.targetCenter ~= nil and snapshot.facts.targetVisible then
+        command = attack(snapshot, command)
     end
     return command
 end
 
 local function alreadyCarriedGun(snapshot, item)
-    return (item == ShotgunItem or item == SniperItem) and (snapshot.carried[item] or 0) > 0
+    return (item == PistolItem or item == ShotgunItem or item == SniperItem)
+        and (snapshot.carried[item] or 0) > 0
 end
 
 local function freeLoot(memory, snapshot, command)
@@ -123,13 +131,18 @@ end
 local function weaponFor(snapshot)
     local distance = targetDistance(snapshot)
     if not snapshot.facts.targetVisible or distance == nil then
-        return nil
+        return snapshot.equipped
     end
     if distance <= ShotgunDistance and loaded(snapshot, ShotgunItem) then
         return ShotgunItem
     end
     if distance >= SniperDistance and loaded(snapshot, SniperItem) then
         return SniperItem
+    end
+    for _, gun in ipairs({ PistolItem, ShotgunItem, SniperItem }) do
+        if loaded(snapshot, gun) then
+            return gun
+        end
     end
     return nil
 end
@@ -420,8 +433,8 @@ return {
 
         loot = {
             description = "Entered while freedLootNearby: route to the pickup the bot shot "
-                .. "free, unless it is a gun already in the bag, while it stays within LootChaseDistance, doing the same on "
-                .. "the way as travel.",
+                .. "free, unless it is a gun already in the bag, while it stays within "
+                .. "LootChaseDistance, doing the same on the way as travel.",
             update = function(_, snapshot, step, memory)
                 local pickup = nearestPickupOf(snapshot, memory.freedItem)
                 local command = routeWithReplan(memory, snapshot, step, pickup)
@@ -482,9 +495,10 @@ return {
         switchWeapon = {
             description = "Entered while weaponBetter: equip the shotgun for an opponent in "
                 .. "sight within ShotgunDistance, the sniper for one at SniperDistance or "
-                .. "further, when the bag holds that gun and its ammo, and the pistol "
-                .. "otherwise, so no ammo is spent on tiles or out of sight; keep "
-                .. "shooting the opponent in sight.",
+                .. "further, when the bag holds that gun and ammo, and otherwise the "
+                .. "pistol, then the shotgun, then the sniper, whichever is loaded; keep "
+                .. "the equipped gun while no opponent is in sight; keep attacking the "
+                .. "opponent in sight.",
             update = function(_, snapshot)
                 local command = fightNearest(snapshot, { clearRoute = true })
                 command.useItem = weaponFor(snapshot) or snapshot.equipped
@@ -509,11 +523,7 @@ return {
                 .. "surface, for at most HoldSecondsLimit per opponent.",
             update = function(_, snapshot, step, memory)
                 memory.holdSeconds = (memory.holdSeconds or 0) + step
-                return drinkWhenLow(snapshot, {
-                    clearRoute = true,
-                    aimAt = snapshot.targetCenter,
-                    primaryAttackPressed = snapshot.facts.primaryReady,
-                })
+                return drinkWhenLow(snapshot, attack(snapshot, { clearRoute = true }))
             end,
         },
 

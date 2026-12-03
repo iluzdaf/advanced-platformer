@@ -126,7 +126,7 @@ namespace advanced_platformer
             }
             if (actor.equippedWeapon.has_value())
             {
-                snapshot.equipped = update.world.itemDefinition(actor.equippedWeapon->item).name;
+                snapshot.equipped = update.world.itemDefinition(*actor.equippedWeapon).name;
             }
             snapshot.patrol = actor.patrol;
             if (actor.platformerMovement.has_value())

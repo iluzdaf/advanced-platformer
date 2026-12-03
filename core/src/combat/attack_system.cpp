@@ -354,7 +354,7 @@ namespace advanced_platformer
             {
                 return std::nullopt;
             }
-            return world.itemDefinition(actor.equippedWeapon->item).ammo;
+            return world.itemDefinition(*actor.equippedWeapon).ammo;
         }
     }
 

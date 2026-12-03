@@ -116,7 +116,7 @@ namespace advanced_platformer
             next.inventory = live->inventory;
             if (live->equippedWeapon.has_value())
             {
-                equipWeapon(next, level.world.itemDefinition(live->equippedWeapon->item));
+                equipWeapon(level.world, next, *live->equippedWeapon);
             }
         }
         return next;
@@ -292,11 +292,11 @@ namespace advanced_platformer
     std::optional<int> Game::playerEquippedWeapon() const
     {
         const Actor* player = level.world.findActor(level.world.playerId());
-        if (player == nullptr || !player->equippedWeapon.has_value())
+        if (player == nullptr)
         {
             return std::nullopt;
         }
-        return player->equippedWeapon->item;
+        return player->equippedWeapon;
     }
 
     const ItemDefinition& Game::itemDefinition(int id) const

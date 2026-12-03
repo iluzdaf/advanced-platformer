@@ -7,6 +7,7 @@
 #include <functional>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 
 #include <glm/vec2.hpp>
 #include <vector>
@@ -42,7 +43,7 @@ namespace advanced_platformer
 
     void WorldRequests::spawnProjectile(Projectile projectile)
     {
-        projectileSpawns.push_back(projectile);
+        projectileSpawns.push_back(std::move(projectile));
     }
 
     void WorldRequests::removeProjectile(std::size_t index)

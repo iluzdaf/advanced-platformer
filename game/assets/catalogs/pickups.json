@@ -24,6 +24,12 @@
       "bodySize": [16, 16],
       "sprite": { "position": [104, 240], "size": [12, 12] }
     },
+    "pistol": {
+      "item": "pistol",
+      "quantity": 1,
+      "bodySize": [16, 16],
+      "sprite": { "position": [176, 240], "size": [16, 16] }
+    },
     "shotgun": {
       "item": "shotgun",
       "quantity": 1,

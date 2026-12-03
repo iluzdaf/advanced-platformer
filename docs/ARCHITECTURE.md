@@ -180,8 +180,9 @@ team, and life state, plus optional components.
 - A gun is an item with a `weapon`, a `RangedWeapon`, and the item it spends as `ammo`.
   `useItem` equips it. A gun put away mid-shot or mid-recovery keeps that phase in
   `gunsPutAway` until it is drawn again, so a swap cannot skip its recovery.
-  `EquippedWeapon` holds the primary attack it replaced, which `holsterWeapon` brings back when the gun is used again or `updateAttacks` finds no ammo
-  left. Each shot of the primary attack spends one ammo while a gun is equipped, and the
+  `Actor::equippedWeapon` names the gun in the primary attack slot, and `holsterWeapon` empties
+  that slot when the gun is used again or `updateAttacks` finds no ammo left, so an actor that
+  equips guns has no primary attack of its own: the player starts with only its bite. Each shot of the primary attack spends one ammo while a gun is equipped, and the
   equipped gun carries over to the next level and through a hot reload. A pickup of a gun
   the bag already holds stays where it is.
 - `World::addActor` checks component combinations. Level validation checks placement
@@ -713,7 +714,7 @@ replacement and gameplay control remain later integration work.
   routes to the nearest unexplored door until it has seen the exit's room, `travel`
   then routes to the exit, `loot` collects a pickup it shot free, `heal` routes to a health
   potion at 1 health, `switchWeapon` equips the shotgun for a close opponent, the sniper
-  for a far one and the pistol otherwise, `unstick` walks and jumps the other way when it has reached no new
+  for a far one and otherwise the first loaded of pistol, shotgun and sniper, `unstick` walks and jumps the other way when it has reached no new
   cell for a few seconds, and `kite`, `hold`, `dodge` and `keepAway` answer an opponent,
   each entered on a script fact and limited per approach. `playtestContent` builds that content on top of the shipped catalogs, so
   nothing of the bot ships with the game.

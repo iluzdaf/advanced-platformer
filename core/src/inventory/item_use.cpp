@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <optional>
-#include <utility>
 #include <variant>
 
 #include "advanced_platformer/actor/actor.hpp"
@@ -21,16 +20,16 @@ namespace advanced_platformer
         {
             return false;
         }
-        const ItemDefinition& weapon = world.itemDefinition(actor.equippedWeapon->item);
+        const ItemDefinition& weapon = world.itemDefinition(*actor.equippedWeapon);
         return weapon.ammo.has_value() && actor.inventory->count(*weapon.ammo) > 0;
     }
 
-    void equipWeapon(Actor& actor, const ItemDefinition& weapon)
+    void equipWeapon(const World& world, Actor& actor, ItemId weapon)
     {
         holsterWeapon(actor);
-        actor.equippedWeapon = EquippedWeapon{weapon.id, std::move(actor.primaryAttack)};
-        actor.primaryAttack = weapon.weapon;
-        const auto putAway = actor.gunsPutAway.find(weapon.id);
+        actor.equippedWeapon = weapon;
+        actor.primaryAttack = world.itemDefinition(weapon).weapon;
+        const auto putAway = actor.gunsPutAway.find(weapon);
         if (putAway == actor.gunsPutAway.end())
         {
             return;
@@ -57,26 +56,26 @@ namespace advanced_platformer
             if (const auto* gun = std::get_if<RangedWeapon>(&*actor.primaryAttack);
                 gun != nullptr && gun->phase != RangedPhase::Ready)
             {
-                actor.gunsPutAway[actor.equippedWeapon->item] = *gun;
+                actor.gunsPutAway[*actor.equippedWeapon] = *gun;
             }
         }
-        actor.primaryAttack = std::move(actor.equippedWeapon->holstered);
+        actor.primaryAttack.reset();
         actor.equippedWeapon.reset();
     }
 
     namespace
     {
-        bool toggleWeapon(Actor& actor, const ItemDefinition& definition)
+        bool toggleWeapon(const World& world, Actor& actor, ItemId weapon)
         {
-            const bool wasEquipped =
-                actor.equippedWeapon.has_value() && actor.equippedWeapon->item == definition.id;
+            const ItemDefinition& definition = world.itemDefinition(weapon);
+            const bool wasEquipped = actor.equippedWeapon == weapon;
             holsterWeapon(actor);
             if (wasEquipped || !actor.inventory.has_value() || !definition.ammo.has_value() ||
                 actor.inventory->count(*definition.ammo) == 0)
             {
                 return wasEquipped;
             }
-            equipWeapon(actor, definition);
+            equipWeapon(world, actor, weapon);
             return true;
         }
     }
@@ -97,7 +96,7 @@ namespace advanced_platformer
         const ItemDefinition& definition = world.itemDefinition(selected->item);
         if (definition.weapon.has_value())
         {
-            return toggleWeapon(*actor, definition);
+            return toggleWeapon(world, *actor, selected->item);
         }
         switch (definition.effect)
         {

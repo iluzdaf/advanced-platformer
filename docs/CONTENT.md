@@ -167,7 +167,7 @@ right under it. Errors name the piece, `mirrored` when it is the flipped copy, a
 `id`. Every pickup must be within the player's reach, or rest on a breakable tile that
 drops it within reach; the content tests check this. Every placed NPC must be one
 the player can fight: the player can reach it, shoot it from somewhere they can stand (in
-sight, in the gun's range, through nothing but tiles the shot breaks), or it can reach
+sight, in the range of any gun in `items.json`, through nothing but tiles the shot breaks), or it can reach
 somewhere the player can stand. Grass blocks sight, so an NPC hidden in grass the player
 can never reach must be able to come out to them; the content tests check this as well. No spot the player can reach may
 cut them off from the exit, so a pit or ledge they can fall to needs a way back up that
@@ -330,7 +330,7 @@ states, which the script's facts share. [`common.lua`](../game/assets/scripts/co
 | `feet`, `center`         | The NPC's feet and body centre.                                                                                                                                                                  |
 | `health`                 | `current` and `maximum`, when the NPC has health.                                                                                                                                                |
 | `carried`                | The bag's items by name in `items.json`, each with the quantity carried; empty without a bag.                                                                                                    |
-| `equipped`               | The name of the gun in use from the bag; `nil` when the NPC uses its own primary attack.                                                                                                         |
+| `equipped`               | The name of the gun in use from the bag; `nil` when no gun is in use.                                                                                                                            |
 | `targetFeet`             | The target's known feet, while it is known.                                                                                                                                                      |
 | `lastKnownTargetFeet`    | Where the target was last seen or heard; `{0, 0}` before any.                                                                                                                                    |
 | `targetCenter`           | The living target's body centre now, seen or not.                                                                                                                                                |

@@ -244,7 +244,7 @@ namespace advanced_platformer
     void World::addProjectile(Projectile projectile)
     {
         validateProjectile(projectile);
-        projectileStorage.push_back(projectile);
+        projectileStorage.push_back(std::move(projectile));
     }
 
     bool World::removeProjectile(std::size_t index)
