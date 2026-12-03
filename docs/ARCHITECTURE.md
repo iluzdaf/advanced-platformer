@@ -182,7 +182,7 @@ team, and life state, plus optional components.
   `gunsPutAway` until it is drawn again, so a swap cannot skip its recovery.
   `Actor::equippedWeapon` names the gun in the primary attack slot, and `holsterWeapon` empties
   that slot when the gun is used again or `updateAttacks` finds no ammo left, so an actor that
-  equips guns has no primary attack of its own: the player starts with only its bite. Each shot of the primary attack spends one ammo while a gun is equipped, and the
+  equips guns has no primary attack of its own: the player has no attack but the guns in its bag, and `composePlayer` puts the player definition's `startingItems` there. Each shot of the primary attack spends one ammo while a gun is equipped, and the
   equipped gun carries over to the next level and through a hot reload. A pickup of a gun
   the bag already holds stays where it is.
 - `World::addActor` checks component combinations. Level validation checks placement

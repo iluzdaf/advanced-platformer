@@ -27,7 +27,6 @@ local AmmoItem = "Ammo"
 local SniperItem = "Sniper"
 local ShotgunDistance = 64.0
 local SniperDistance = 96.0
-local BiteDistance = 24.0
 
 local function stillFor(memory, snapshot, step)
     local feet = snapshot.feet
@@ -70,8 +69,6 @@ local function attack(snapshot, command)
     local target = snapshot.targetCenter
     command.aimAt = target
     command.primaryAttackPressed = snapshot.facts.primaryReady
-    command.secondaryAttackPressed = snapshot.facts.secondaryReady
-        and snapshot.center:distance(target) <= BiteDistance
     return command
 end
 
@@ -128,10 +125,19 @@ local function loaded(snapshot, gun)
     return (snapshot.carried[gun] or 0) > 0 and (snapshot.carried[AmmoItem] or 0) > 0
 end
 
+local function firstLoaded(snapshot)
+    for _, gun in ipairs({ PistolItem, ShotgunItem, SniperItem }) do
+        if loaded(snapshot, gun) then
+            return gun
+        end
+    end
+    return nil
+end
+
 local function weaponFor(snapshot)
     local distance = targetDistance(snapshot)
     if not snapshot.facts.targetVisible or distance == nil then
-        return snapshot.equipped
+        return snapshot.equipped or firstLoaded(snapshot)
     end
     if distance <= ShotgunDistance and loaded(snapshot, ShotgunItem) then
         return ShotgunItem
@@ -139,12 +145,7 @@ local function weaponFor(snapshot)
     if distance >= SniperDistance and loaded(snapshot, SniperItem) then
         return SniperItem
     end
-    for _, gun in ipairs({ PistolItem, ShotgunItem, SniperItem }) do
-        if loaded(snapshot, gun) then
-            return gun
-        end
-    end
-    return nil
+    return firstLoaded(snapshot)
 end
 
 local function stillPlaced(snapshot, item, feet, skipped)
@@ -496,9 +497,9 @@ return {
             description = "Entered while weaponBetter: equip the shotgun for an opponent in "
                 .. "sight within ShotgunDistance, the sniper for one at SniperDistance or "
                 .. "further, when the bag holds that gun and ammo, and otherwise the "
-                .. "pistol, then the shotgun, then the sniper, whichever is loaded; keep "
-                .. "the equipped gun while no opponent is in sight; keep attacking the "
-                .. "opponent in sight.",
+                .. "pistol, then the shotgun, then the sniper, whichever is loaded; with no "
+                .. "opponent in sight keep the equipped gun or draw the first loaded one; "
+                .. "keep attacking the opponent in sight.",
             update = function(_, snapshot)
                 local command = fightNearest(snapshot, { clearRoute = true })
                 command.useItem = weaponFor(snapshot) or snapshot.equipped

@@ -17,12 +17,14 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <glaze/glaze.hpp>
 #include <glm/vec2.hpp>
 
 #include "advanced_platformer/combat/combat.hpp"
 #include "advanced_platformer/combat/attack.hpp"
+#include "advanced_platformer/level/placements.hpp"
 #include "advanced_platformer/movement/flying_movement.hpp"
 #include "advanced_platformer/movement/platformer_movement.hpp"
 #include "advanced_platformer/movement/pounce.hpp"
@@ -122,6 +124,7 @@ namespace advanced_platformer
         std::optional<std::string> animations;
         std::optional<int> health;
         std::optional<int> inventorySlots;
+        std::optional<std::vector<NamedItemStack>> startingItems;
         MovementJson movement;
         std::optional<WithDefaults<SurfaceClimbConfig>> surfaceClimb;
         std::optional<WithDefaults<NpcSenses>> senses;
@@ -233,6 +236,7 @@ namespace advanced_platformer
             setIfGiven(result.animations, json.animations);
             result.health = json.health;
             result.inventorySlots = json.inventorySlots;
+            result.startingItems = json.startingItems.value_or(std::vector<NamedItemStack>{});
             result.movement = movementFrom(json.movement);
             result.surfaceClimb = configFrom(json.surfaceClimb);
             result.senses = configFrom(json.senses);
@@ -262,6 +266,10 @@ namespace advanced_platformer
                 try
                 {
                     validateActorDefinition(entry.second, animations, machines);
+                    if (!entry.second.startingItems.empty() && entry.first != catalog.player)
+                    {
+                        throw std::invalid_argument("only the player has startingItems");
+                    }
                 }
                 catch (const std::invalid_argument& error)
                 {

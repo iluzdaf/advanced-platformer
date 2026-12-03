@@ -7,8 +7,11 @@
       "animations": "player",
       "health": 3,
       "inventorySlots": 6,
-      "movement": { "platformer": {} },
-      "secondaryAttack": { "bite": {} }
+      "startingItems": [
+        { "item": "pistol", "quantity": 1 },
+        { "item": "ammo", "quantity": 10 }
+      ],
+      "movement": { "platformer": {} }
     },
     "zombie": {
       "bodySize": [12, 20],

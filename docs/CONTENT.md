@@ -209,6 +209,7 @@ jump heights are tuned for 16-pixel tiles.
       "team": "player",
       "health": 3,
       "inventorySlots": 6,
+      "startingItems": [{ "item": "pistol", "quantity": 1 }],
       "animations": "player",
       "movement": { "platformer": {} }
     },
@@ -230,21 +231,22 @@ jump heights are tuned for 16-pixel tiles.
 `player` names the player's definition, which needs `health` and `inventorySlots` and
 no `senses`.
 
-| Field             | Meaning                                                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `bodySize`        | Required. The collider.                                                                                                   |
-| `team`            | `player`, `enemy` or `neutral` (default). Attacks need a non-neutral team.                                                |
-| `facing`          | `left` or `right` (default).                                                                                              |
-| `animations`      | A set in `animations.json`.                                                                                               |
-| `spriteAnchor`    | `feet` (default) or `center`.                                                                                             |
-| `health`          | Positive.                                                                                                                 |
-| `inventorySlots`  | Positive.                                                                                                                 |
-| `movement`        | Required. An object with one key: `platformer`, walking and jumping, or `flying`.                                         |
-| `surfaceClimb`    | Climbing walls and ceilings. Needs platformer movement.                                                                   |
-| `senses`          | Makes the actor an NPC. Needs `machine`.                                                                                  |
-| `machine`         | A machine in `machines.json`. Needs `senses`.                                                                             |
-| `primaryAttack`   | An attack: an object with one key, `bite`, `ranged`, `contact` or `pounce`. Pressed by the left mouse button or a script. |
-| `secondaryAttack` | A second attack, the same way. Pressed by the right mouse button or a script. At most one of the two is a pounce.         |
+| Field             | Meaning                                                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `bodySize`        | Required. The collider.                                                                                                     |
+| `team`            | `player`, `enemy` or `neutral` (default). Attacks need a non-neutral team.                                                  |
+| `facing`          | `left` or `right` (default).                                                                                                |
+| `animations`      | A set in `animations.json`.                                                                                                 |
+| `spriteAnchor`    | `feet` (default) or `center`.                                                                                               |
+| `health`          | Positive.                                                                                                                   |
+| `inventorySlots`  | Positive.                                                                                                                   |
+| `startingItems`   | Player only. Items in `items.json`, each with a positive `quantity`, in the bag at the start of a run; they must fit in it. |
+| `movement`        | Required. An object with one key: `platformer`, walking and jumping, or `flying`.                                           |
+| `surfaceClimb`    | Climbing walls and ceilings. Needs platformer movement.                                                                     |
+| `senses`          | Makes the actor an NPC. Needs `machine`.                                                                                    |
+| `machine`         | A machine in `machines.json`. Needs `senses`.                                                                               |
+| `primaryAttack`   | An attack: an object with one key, `bite`, `ranged`, `contact` or `pounce`. Pressed by the left mouse button or a script.   |
+| `secondaryAttack` | A second attack, the same way. Pressed by the right mouse button or a script. At most one of the two is a pounce.           |
 
 A component object may leave out any field to keep its default, so `{}` is all defaults.
 Where a field takes one of several forms, as `movement`, the attacks and positions do, the
