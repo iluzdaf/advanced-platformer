@@ -254,12 +254,6 @@ TEST_CASE(
         start = "actors.json: line 1, column ";
         end = "unknown value 'pirates'";
     }
-    SECTION("Starting items on an NPC")
-    {
-        actorJson["actors"]["unused"] = tests::parseJson(
-            R"({"bodySize":[8,8],"movement":{"flying":{"speed":25}},"startingItems":[{"item":"key","quantity":1}]})");
-        end = "only the player has startingItems";
-    }
     SECTION("Unused definition")
     {
         actorJson["actors"]["unused"] = tests::object(

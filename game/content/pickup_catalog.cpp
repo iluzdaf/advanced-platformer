@@ -25,6 +25,7 @@ namespace advanced_platformer
     {
         std::string item;
         int quantity = 0;
+        std::optional<int> ammo;
         glm::vec2 bodySize{};
         std::optional<SpriteJson> sprite;
     };
@@ -39,8 +40,13 @@ namespace advanced_platformer
         Pickup pickup;
         pickup.body.bounds.size = definition.bodySize;
         pickup.stack = composeItemStack(items, definition.stack);
+        pickup.ammo = definition.ammo;
         pickup.sprite = definition.sprite;
         validatePickup(pickup);
+        if (definition.ammo > 0 && !itemDefinition(items, definition.stack.item).weapon.has_value())
+        {
+            throw std::invalid_argument("only a gun pickup carries ammo");
+        }
         if (definition.sprite)
         {
             validateContentSprite(*definition.sprite);
@@ -80,6 +86,7 @@ namespace advanced_platformer
         {
             PickupDefinition definition;
             definition.stack = {json.item, json.quantity};
+            definition.ammo = json.ammo.value_or(0);
             definition.bodySize = json.bodySize;
             if (json.sprite.has_value())
             {
@@ -134,6 +141,7 @@ namespace advanced_platformer
         Pickup result;
         result.body.bounds = boxStandingOn(spawnFeet, definition.bodySize);
         result.stack = composeItemStack(items, definition.stack);
+        result.ammo = definition.ammo;
         result.sprite = definition.sprite;
         if (result.sprite)
         {

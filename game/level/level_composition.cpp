@@ -24,8 +24,6 @@
 #include <glm/vec2.hpp>
 #include "advanced_platformer/actor/actor.hpp"
 #include "advanced_platformer/actor/actor_id.hpp"
-#include "advanced_platformer/inventory/inventory.hpp"
-#include "advanced_platformer/inventory/item.hpp"
 #include "advanced_platformer/math/aabb.hpp"
 #include "advanced_platformer/math/coordinates.hpp"
 #include "advanced_platformer/movement/surface_climb.hpp"
@@ -198,20 +196,6 @@ namespace advanced_platformer
             std::nullopt,
             catalogs.machines);
         player.definitionName = actors.player;
-        for (const NamedItemStack& stack : actorDefinition(actors, actors.player).startingItems)
-        {
-            const ItemStack start = composeItemStack(catalogs.items, stack);
-            if (!player.inventory.has_value() ||
-                player.inventory->add(itemDefinition(catalogs.items, stack.item), start.quantity)
-                        .added != start.quantity)
-            {
-                throw std::invalid_argument(
-                    std::format(
-                        "actors.json: the player's bag cannot hold {} {}",
-                        start.quantity,
-                        stack.item));
-            }
-        }
         return player;
     }
 

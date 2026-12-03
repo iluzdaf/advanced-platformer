@@ -106,6 +106,19 @@ TEST_CASE(
     REQUIRE(tests::component<advanced_platformer::Inventory>(tests::player(world)).count(1) == 5);
 }
 
+TEST_CASE("A gun pickup puts its ammo in the bag with the gun", "[world][pickups]")
+{
+    auto world = makeWorld();
+    tests::player(world).inventory = advanced_platformer::Inventory(3);
+    advanced_platformer::Pickup gun = pickupAt({18.0F, 20.0F}, {8.0F, 8.0F}, {4, 1});
+    gun.ammo = 3;
+    world.addPickup(gun);
+    collect(world);
+    REQUIRE(world.pickups().empty());
+    REQUIRE(tests::component<advanced_platformer::Inventory>(tests::player(world)).count(4) == 1);
+    REQUIRE(tests::component<advanced_platformer::Inventory>(tests::player(world)).count(1) == 3);
+}
+
 TEST_CASE("A gun already in the bag is not picked up again", "[world][pickups]")
 {
     auto world = makeWorld();
@@ -161,6 +174,9 @@ TEST_CASE("World rejects invalid pickup data", "[world][pickups][validation]")
         world.addPickup(pickupAt({0.0F, 0.0F}, {1.0F, 1.0F}, {99, 1})), std::invalid_argument);
     REQUIRE_THROWS_AS(
         world.addPickup(pickupAt({0.0F, 0.0F}, {1.0F, 1.0F}, {1, 0})), std::invalid_argument);
+    advanced_platformer::Pickup coinsWithAmmo = pickupAt({0.0F, 0.0F}, {1.0F, 1.0F}, {1, 1});
+    coinsWithAmmo.ammo = 2;
+    REQUIRE_THROWS_AS(world.addPickup(coinsWithAmmo), std::invalid_argument);
 }
 
 TEST_CASE("A pickup falls until it rests on a tile", "[world][pickups]")

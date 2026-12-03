@@ -3,14 +3,12 @@
 #include <optional>
 #include <string>
 #include <variant>
-#include <vector>
 
 #include <glm/vec2.hpp>
 
 #include "advanced_platformer/actor/actor.hpp"
 #include "advanced_platformer/combat/attack.hpp"
 #include "advanced_platformer/combat/combat.hpp"
-#include "advanced_platformer/level/placements.hpp"
 #include "advanced_platformer/movement/flying_movement.hpp"
 #include "advanced_platformer/movement/platformer_movement.hpp"
 #include "advanced_platformer/movement/surface_climb.hpp"
@@ -33,7 +31,6 @@ namespace advanced_platformer
         std::string animations;
         std::optional<int> health;
         std::optional<int> inventorySlots;
-        std::vector<NamedItemStack> startingItems;
         MovementConfig movement;
         std::optional<SurfaceClimbConfig> surfaceClimb;
         std::optional<NpcSenses> senses;

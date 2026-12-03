@@ -7,10 +7,7 @@
 
 #include "level/level_composition.hpp"
 #include "content/game_catalogs.hpp"
-#include "content/item_catalog.hpp"
 #include "content/room_pieces.hpp"
-#include "advanced_platformer/actor/actor.hpp"
-#include "advanced_platformer/inventory/inventory.hpp"
 #include "advanced_platformer/movement/platformer_movement.hpp"
 #include "advanced_platformer/movement/surface_climb.hpp"
 #include "advanced_platformer/math/aabb.hpp"
@@ -60,23 +57,6 @@ TEST_CASE("A level composes an actor from its catalog definition", "[app][actors
     REQUIRE(
         tests::component<advanced_platformer::PlatformerMovement>(actor).config.maximumSpeed == 23);
     REQUIRE(advanced_platformer::feetOf(actor.body.bounds).x == 152);
-}
-
-TEST_CASE("The player starts with its definition's starting items in the bag", "[app][actors]")
-{
-    auto gameCatalogs = advanced_platformer::loadGameCatalogs("tests/fixtures/catalogs");
-    auto& player = gameCatalogs.actors.definitions.at(gameCatalogs.actors.player);
-    player.startingItems = {{.item = "key", .quantity = 3}};
-
-    advanced_platformer::Actor composed = advanced_platformer::composePlayer(gameCatalogs, 0);
-    REQUIRE(
-        tests::component<advanced_platformer::Inventory>(composed).count(
-            advanced_platformer::itemDefinition(gameCatalogs.items, "key").id) == 3);
-
-    player.startingItems = {{.item = "key", .quantity = 13}};
-    REQUIRE_THROWS_WITH(
-        advanced_platformer::composePlayer(gameCatalogs, 0),
-        Catch::Matchers::ContainsSubstring("cannot hold 13 key"));
 }
 
 TEST_CASE("A climber placed off the ground spawns clinging to a ceiling or wall", "[app][actors]")

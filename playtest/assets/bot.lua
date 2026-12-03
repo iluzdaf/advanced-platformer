@@ -27,6 +27,7 @@ local AmmoItem = "Ammo"
 local SniperItem = "Sniper"
 local ShotgunDistance = 64.0
 local SniperDistance = 96.0
+local BiteDistance = 24.0
 
 local function stillFor(memory, snapshot, step)
     local feet = snapshot.feet
@@ -69,6 +70,8 @@ local function attack(snapshot, command)
     local target = snapshot.targetCenter
     command.aimAt = target
     command.primaryAttackPressed = snapshot.facts.primaryReady
+    command.secondaryAttackPressed = snapshot.facts.secondaryReady
+        and snapshot.center:distance(target) <= BiteDistance
     return command
 end
 

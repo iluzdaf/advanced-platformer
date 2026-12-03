@@ -138,6 +138,7 @@ build/mac-debug/advanced_platformer --seed 24 --bot playtest/assets --level 8 --
 | Jump                                                | W, Up, or Space                           |
 | Aim                                                 | Mouse                                     |
 | Shoot the equipped gun                              | Left mouse button                         |
+| Bite                                                | Right mouse button                        |
 | Collect an item                                     | Walk over it                              |
 | Open or close the inventory (pauses the game)       | Q, or click the bag at the bottom-left    |
 | Drink a health potion                               | Click it in the open inventory            |
