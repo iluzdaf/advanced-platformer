@@ -18,6 +18,7 @@ namespace advanced_platformer
     struct PickupDefinition
     {
         NamedItemStack stack;
+        int ammo = 0;
         glm::vec2 bodySize = {0.0F, 0.0F};
         std::optional<Sprite> sprite;
     };

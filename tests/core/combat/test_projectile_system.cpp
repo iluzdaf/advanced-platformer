@@ -79,6 +79,39 @@ TEST_CASE("A projectile damages the earliest opposing actor and disappears", "[c
     REQUIRE(world.projectileBursts().front().direction == glm::vec2{100.0F, 0.0F});
 }
 
+TEST_CASE(
+    "A piercing projectile damages each opposing actor in its path once and stops at a tile",
+    "[combat][projectile]")
+{
+    advanced_platformer::TileMap map =
+        tests::TileMapBuilder({"......#...", "..........", ".........."});
+    advanced_platformer::World world;
+    const advanced_platformer::ActorId nearTarget =
+        world.addActor(makeActor({30.0F, 0.0F}, advanced_platformer::Team::Enemy));
+    const advanced_platformer::ActorId farTarget =
+        world.addActor(makeActor({45.0F, 0.0F}, advanced_platformer::Team::Enemy));
+    const advanced_platformer::ActorId beyondTile =
+        world.addActor(makeActor({120.0F, 0.0F}, advanced_platformer::Team::Enemy));
+    advanced_platformer::Projectile projectile = makeProjectile();
+    projectile.pierces = true;
+    world.addProjectile(projectile);
+
+    for (int frame = 0; frame < 4; ++frame)
+    {
+        advanced_platformer::WorldRequests requests;
+        advanced_platformer::updateProjectiles(map, world, requests, 0.25F);
+        advanced_platformer::updateLifeState(world, requests, 0.0F);
+        advanced_platformer::applyWorldRequests(world, requests);
+    }
+
+    REQUIRE(tests::component<advanced_platformer::Health>(world, nearTarget).current == 2);
+    REQUIRE(tests::component<advanced_platformer::Health>(world, farTarget).current == 2);
+    REQUIRE(tests::component<advanced_platformer::Health>(world, beyondTile).current == 3);
+    REQUIRE(world.projectiles().empty());
+    REQUIRE(world.projectileBursts().size() == 1);
+    REQUIRE(world.projectileBursts().front().center == glm::vec2{95.0F, 5.0F});
+}
+
 TEST_CASE("A solid tile stops a projectile before an actor", "[combat][projectile]")
 {
     advanced_platformer::TileMap map =

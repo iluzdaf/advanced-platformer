@@ -56,6 +56,10 @@ TEST_CASE("Pickup JSON validates every definition including unused entries", "[a
     {
         definition["quantity"] = 0;
     }
+    SECTION("Ammo on a pickup that is not a gun")
+    {
+        definition["ammo"] = 2;
+    }
     SECTION("Fractional quantity")
     {
         definition["quantity"] = 0.5;

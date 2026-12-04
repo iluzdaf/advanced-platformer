@@ -33,6 +33,11 @@
       "id": "coin_pile_1",
       "definition": "coin_pile",
       "spawn": [14, 7]
+    },
+    {
+      "id": "pistol_1",
+      "definition": "pistol",
+      "spawn": [15, 10]
     }
   ]
 }

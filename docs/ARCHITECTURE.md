@@ -177,6 +177,14 @@ team, and life state, plus optional components.
 | Health and inventory | `Health`, `Inventory`                                                                                    | Optional                                              |
 
 - Attack components need a non-neutral team for opponent filtering.
+- A gun is an item with a `weapon`, a `RangedWeapon`, and the item it spends as `ammo`.
+  `useItem` equips it. A gun put away mid-shot or mid-recovery keeps the seconds it still needs
+  before it can fire in `gunRecoveryLeft` until it is drawn again, so a swap cannot skip its recovery.
+  `Actor::equippedWeapon` names the gun in the primary attack slot, and `holsterWeapon` empties
+  that slot when the gun is used again or `updateAttacks` finds no ammo left, so an actor that
+  equips guns has no primary attack of its own: the player's primary attack comes only from the guns it picks up. While the primary slot is empty, a primary press uses the secondary attack, so the player's one fire button bites until a gun is drawn. Each shot of the primary attack spends one ammo while a gun is equipped, and the
+  equipped gun carries over to the next level and through a hot reload. A gun pickup's `ammo` goes into the bag with the gun. A pickup of a gun
+  the bag already holds stays where it is.
 - `World::addActor` checks component combinations. Level validation checks placement
   against the map.
 - Systems read the components they need. There is no actor subclass or virtual dispatch.
@@ -449,17 +457,17 @@ to the traversal profile. The search itself does not change.
 
 ## Combat, projectiles, and life cycle
 
-| Subject        | Rule                                                                                                                                                    |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bite           | Ready → Windup → Active → Recovery; a forward hitbox by facing damages each opponent once per bite, and a committed bite completes                      |
-| Ranged weapon  | Ready → Shoot → Recovery; entering Shoot queues one projectile along the aim, in any direction                                                          |
-| Contact damage | While its slot is held by a living actor, body overlap damages each opponent once; releasing or dying clears the hit history                            |
-| Pounce         | While airborne from a pounce, body overlap damages each opponent once per leap, with the pounce's knockback                                             |
-| Knockback      | Optional on contact damage and pounces: the victim is thrown away from the attacker at `speed` and up at `lift`, by body centres, facing breaking a tie |
-| Projectile     | A swept cast picks the earliest blocking tile or eligible actor; any hit ends it and may break the tile; owner and team exclude shooter and allies      |
-| Burst          | A short visual queued where a projectile ends, recording impact or expiry; no collision or damage                                                       |
-| Damage         | Queued by combat and projectiles, applied by `updateLifeState`, and stamped on the world clock; a knockback sets velocity and clears grounded           |
-| Death          | Health at zero enters Dying with a timer; dying actors take no intentions or damage but still move and collide                                          |
+| Subject        | Rule                                                                                                                                                                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bite           | Ready → Windup → Active → Recovery; a forward hitbox by facing damages each opponent once per bite, and a committed bite completes                                                                                                        |
+| Ranged weapon  | Ready → Shoot → Recovery; entering Shoot queues `projectilesPerShot` projectiles fanned across `spreadDegrees` around the aim, in any direction                                                                                           |
+| Contact damage | While its slot is held by a living actor, body overlap damages each opponent once; releasing or dying clears the hit history                                                                                                              |
+| Pounce         | While airborne from a pounce, body overlap damages each opponent once per leap, with the pounce's knockback                                                                                                                               |
+| Knockback      | Optional on contact damage and pounces: the victim is thrown away from the attacker at `speed` and up at `lift`, by body centres, facing breaking a tie                                                                                   |
+| Projectile     | A swept cast picks the earliest blocking tile or eligible actor; any hit ends it and may break the tile, except that a piercing one damages each actor in its path once and flies on to a tile; owner and team exclude shooter and allies |
+| Burst          | A short visual queued where a projectile ends, recording impact or expiry; no collision or damage                                                                                                                                         |
+| Damage         | Queued by combat and projectiles, applied by `updateLifeState`, and stamped on the world clock; a knockback sets velocity and clears grounded                                                                                             |
+| Death          | Health at zero enters Dying with a timer; dying actors take no intentions or damage but still move and collide                                                                                                                            |
 
 - The death timer removes an NPC. For the player it marks the world defeated, which stops
   the simulation until `Game` starts a new run.
@@ -705,7 +713,8 @@ replacement and gameplay control remain later integration work.
   behaviours is a state with transitions that an NPC's machine can take over: `explore`
   routes to the nearest unexplored door until it has seen the exit's room, `travel`
   then routes to the exit, `loot` collects a pickup it shot free, `heal` routes to a health
-  potion at 1 health, `unstick` walks and jumps the other way when it has reached no new
+  potion at 1 health, `switchWeapon` equips the shotgun for a close opponent, the sniper
+  for a far one and otherwise the first loaded of pistol, shotgun and sniper, `unstick` walks and jumps the other way when it has reached no new
   cell for a few seconds, and `kite`, `hold`, `dodge` and `keepAway` answer an opponent,
   each entered on a script fact and limited per approach. `playtestContent` builds that content on top of the shipped catalogs, so
   nothing of the bot ships with the game.

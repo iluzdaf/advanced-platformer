@@ -28,12 +28,20 @@ namespace advanced_platformer
         {
             throw std::invalid_argument("Pickups require a positive quantity");
         }
+        if (pickup.ammo < 0)
+        {
+            throw std::invalid_argument("A pickup's ammo cannot be negative");
+        }
     }
 
     void World::addPickup(Pickup pickup)
     {
         validatePickup(pickup);
-        itemDefinition(pickup.stack.item);
+        const ItemDefinition& item = itemDefinition(pickup.stack.item);
+        if (pickup.ammo > 0 && !item.ammo.has_value())
+        {
+            throw std::invalid_argument("Only a gun pickup carries ammo");
+        }
         pickupStorage.push_back(pickup);
     }
 
@@ -56,11 +64,19 @@ namespace advanced_platformer
             return;
         }
         Pickup& pickup = pickupStorage[index];
-        const AddItemResult result =
-            player->inventory->add(itemDefinition(pickup.stack.item), pickup.stack.quantity);
+        const ItemDefinition& item = itemDefinition(pickup.stack.item);
+        if (item.weapon.has_value() && player->inventory->count(item.id) > 0)
+        {
+            return;
+        }
+        const AddItemResult result = player->inventory->add(item, pickup.stack.quantity);
         pickup.stack.quantity = result.remaining;
         if (result.remaining == 0)
         {
+            if (pickup.ammo > 0 && item.ammo.has_value())
+            {
+                player->inventory->add(itemDefinition(*item.ammo), pickup.ammo);
+            }
             pickupStorage.erase(pickupStorage.begin() + static_cast<std::ptrdiff_t>(index));
         }
     }

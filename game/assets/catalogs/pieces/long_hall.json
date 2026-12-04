@@ -27,5 +27,12 @@
       "spawn": [4, 10],
       "patrol": { "first": [1, 10], "second": [6, 10] }
     }
+  ],
+  "pickups": [
+    {
+      "id": "pistol_1",
+      "definition": "pistol",
+      "spawn": [2, 10]
+    }
   ]
 }

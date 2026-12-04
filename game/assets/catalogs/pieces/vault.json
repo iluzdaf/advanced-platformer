@@ -32,6 +32,11 @@
       "id": "health_potion_1",
       "definition": "health_potion",
       "spawn": [10, 4]
+    },
+    {
+      "id": "pistol_1",
+      "definition": "pistol",
+      "spawn": [3, 10]
     }
   ]
 }

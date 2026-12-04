@@ -167,7 +167,7 @@ right under it. Errors name the piece, `mirrored` when it is the flipped copy, a
 `id`. Every pickup must be within the player's reach, or rest on a breakable tile that
 drops it within reach; the content tests check this. Every placed NPC must be one
 the player can fight: the player can reach it, shoot it from somewhere they can stand (in
-sight, in the gun's range, through nothing but tiles the shot breaks), or it can reach
+sight, in the range of any gun in `items.json`, through nothing but tiles the shot breaks), or it can reach
 somewhere the player can stand. Grass blocks sight, so an NPC hidden in grass the player
 can never reach must be able to come out to them; the content tests check this as well. No spot the player can reach may
 cut them off from the exit, so a pit or ledge they can fall to needs a way back up that
@@ -250,16 +250,16 @@ A component object may leave out any field to keep its default, so `{}` is all d
 Where a field takes one of several forms, as `movement`, the attacks and positions do, the
 key names the form and its value is that form's object.
 
-| Component        | Fields (default)                                                                                                                                                                                                                                      |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `platformer`     | `maximumSpeed` (100), `groundAcceleration` (800), `airAcceleration` (400), `groundDeceleration` (1000), `jumpSpeed` (240), `gravity` (800), `jumpReleaseGravity` (1600), `maximumFallSpeed` (600), `coyoteDuration` (0.1), `jumpBufferDuration` (0.1) |
-| `flying`         | `speed` (60)                                                                                                                                                                                                                                          |
-| `surfaceClimb`   | `speed` (60)                                                                                                                                                                                                                                          |
-| `senses`         | `noticeDistance` (96), `targetMemoryDuration` (1.5), `searchDuration` (2), `standoffDistance` (48)                                                                                                                                                    |
-| attack `bite`    | `damage` (1), `hitboxSize` ([10, 8]), `reach` (4), `windupDuration` (0.12), `activeDuration` (0.08), `recoveryDuration` (0.3)                                                                                                                         |
-| attack `ranged`  | `damage` (1), `projectileSize` ([4, 2]), `projectileSpeed` (180), `projectileLifetime` (2), `shootDuration` (0.15), `recoveryDuration` (0.2), `breaksTiles` (false), `sprite`                                                                         |
-| attack `contact` | `damage` (1), `knockback` (none): `speed` (150), `lift` (120), the push away from the attacker and the lift, in pixels per second. Damages while held.                                                                                                |
-| attack `pounce`  | `damage` (1), `knockback` (none), `speed` (200), `lift` (120), `range` (64), `recoveryDuration` (0.5). Needs `platformer`; damages while in the air.                                                                                                  |
+| Component        | Fields (default)                                                                                                                                                                                                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `platformer`     | `maximumSpeed` (100), `groundAcceleration` (800), `airAcceleration` (400), `groundDeceleration` (1000), `jumpSpeed` (240), `gravity` (800), `jumpReleaseGravity` (1600), `maximumFallSpeed` (600), `coyoteDuration` (0.1), `jumpBufferDuration` (0.1)                                                                                |
+| `flying`         | `speed` (60)                                                                                                                                                                                                                                                                                                                         |
+| `surfaceClimb`   | `speed` (60)                                                                                                                                                                                                                                                                                                                         |
+| `senses`         | `noticeDistance` (96), `targetMemoryDuration` (1.5), `searchDuration` (2), `standoffDistance` (48)                                                                                                                                                                                                                                   |
+| attack `bite`    | `damage` (1), `hitboxSize` ([10, 8]), `reach` (4), `windupDuration` (0.12), `activeDuration` (0.08), `recoveryDuration` (0.3)                                                                                                                                                                                                        |
+| attack `ranged`  | `damage` (1), `projectileSize` ([4, 2]), `projectileSpeed` (180), `projectileLifetime` (2), `shootDuration` (0.15), `recoveryDuration` (0.2), `breaksTiles` (false), `projectilesPerShot` (1), `spreadDegrees` (0, fanned evenly across), `pierces` (false: passes through each opponent it hits, stopping only at a tile), `sprite` |
+| attack `contact` | `damage` (1), `knockback` (none): `speed` (150), `lift` (120), the push away from the attacker and the lift, in pixels per second. Damages while held.                                                                                                                                                                               |
+| attack `pounce`  | `damage` (1), `knockback` (none), `speed` (200), `lift` (120), `range` (64), `recoveryDuration` (0.5). Needs `platformer`; damages while in the air.                                                                                                                                                                                 |
 
 A `sprite`, here and for items, pickups and exits, has `position` and `size`, the atlas
 region, and `anchor`, `feet` (default) or `center`. A sprite draws at its region's size:
@@ -329,6 +329,8 @@ states, which the script's facts share. [`common.lua`](../game/assets/scripts/co
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `feet`, `center`         | The NPC's feet and body centre.                                                                                                                                                                  |
 | `health`                 | `current` and `maximum`, when the NPC has health.                                                                                                                                                |
+| `carried`                | The bag's items by name in `items.json`, each with the quantity carried; empty without a bag.                                                                                                    |
+| `equipped`               | The name of the gun in use from the bag; `nil` when no gun is in use.                                                                                                                            |
 | `targetFeet`             | The target's known feet, while it is known.                                                                                                                                                      |
 | `lastKnownTargetFeet`    | Where the target was last seen or heard; `{0, 0}` before any.                                                                                                                                    |
 | `targetCenter`           | The living target's body centre now, seen or not.                                                                                                                                                |
@@ -462,6 +464,25 @@ holds and that the set has, so a missing clip falls through to the next row: a j
 | `maximumStack` | Positive.                                    |
 | `effect`       | `none` (default) or `heal`.                  |
 | `effectAmount` | Zero for `none`, positive for `heal`.        |
+| `weapon`       | Optional; makes the item a gun, below.       |
+
+A gun names the item it spends as `ammo` and its shot as a [`ranged` attack](#actors):
+
+```json
+"shotgun": {
+  "name": "Shotgun",
+  "icon": { "position": [144, 240], "size": [16, 16] },
+  "maximumStack": 1,
+  "weapon": {
+    "ammo": "ammo",
+    "ranged": { "projectilesPerShot": 5, "spreadDegrees": 30, "projectileLifetime": 0.3 }
+  }
+}
+```
+
+A gun has no other `effect`, and its `ammo` must be another item in `items.json`. A gun put
+away before it has recovered keeps that recovery until it is drawn again, and a gun already in the bag is
+not picked up again.
 
 Saves, if added, should store item names: item IDs are assigned at load and can change.
 
@@ -471,12 +492,13 @@ Saves, if added, should store item names: item IDs are assigned at load and can 
 "medicine_box": { "item": "health_potion", "quantity": 2, "bodySize": [16, 16] }
 ```
 
-| Field      | Meaning                                                  |
-| ---------- | -------------------------------------------------------- |
-| `item`     | An item in `items.json`.                                 |
-| `quantity` | Positive.                                                |
-| `bodySize` | The collider the player touches to collect it.           |
-| `sprite`   | Optional; without one, the pickup draws its item's icon. |
+| Field      | Meaning                                                               |
+| ---------- | --------------------------------------------------------------------- |
+| `item`     | An item in `items.json`.                                              |
+| `quantity` | Positive.                                                             |
+| `ammo`     | Optional, gun pickups only: how much of the gun's ammo comes with it. |
+| `bodySize` | The collider the player touches to collect it.                        |
+| `sprite`   | Optional; without one, the pickup draws its item's icon.              |
 
 ## Exits
 

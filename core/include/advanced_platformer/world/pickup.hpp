@@ -12,6 +12,7 @@ namespace advanced_platformer
     {
         Body body;
         ItemStack stack;
+        int ammo = 0;
         std::optional<Sprite> sprite = std::nullopt;
         std::optional<float> screenVisibility = std::nullopt;
         std::optional<std::size_t> placement = std::nullopt;

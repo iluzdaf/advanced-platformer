@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <optional>
 #include <string>
 
@@ -8,6 +9,7 @@
 #include "advanced_platformer/combat/combat.hpp"
 #include "advanced_platformer/input/input_state.hpp"
 #include "advanced_platformer/inventory/inventory.hpp"
+#include "advanced_platformer/inventory/item.hpp"
 #include "advanced_platformer/movement/flying_movement.hpp"
 #include "advanced_platformer/movement/platformer_movement.hpp"
 #include "advanced_platformer/movement/surface_climb.hpp"
@@ -55,6 +57,8 @@ namespace advanced_platformer
         Team team = Team::Neutral;
         std::optional<Attack> primaryAttack;
         std::optional<Attack> secondaryAttack;
+        std::optional<ItemId> equippedWeapon;
+        std::map<ItemId, float> gunRecoveryLeft;
         std::optional<NpcBrain> brain;
         std::optional<NpcPerception> perception;
         std::optional<NpcMachine> machine;

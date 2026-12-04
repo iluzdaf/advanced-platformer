@@ -8,13 +8,6 @@
       "health": 3,
       "inventorySlots": 6,
       "movement": { "platformer": {} },
-      "primaryAttack": {
-        "ranged": {
-          "projectileLifetime": 0.9,
-          "breaksTiles": true,
-          "sprite": { "position": [32, 216], "size": [8, 4] }
-        }
-      },
       "secondaryAttack": { "bite": {} }
     },
     "zombie": {

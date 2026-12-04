@@ -15,7 +15,6 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include <glm/vec2.hpp>
@@ -944,26 +943,28 @@ namespace
         const advanced_platformer::TileMap& map,
         const advanced_platformer::Actor& player,
         const advanced_platformer::Actor& npc,
-        const std::vector<Cell>& playerCells)
+        const std::vector<Cell>& playerCells,
+        const advanced_platformer::ItemCatalog& items)
     {
-        if (!player.primaryAttack.has_value())
-        {
-            return false;
-        }
-        const auto* gun = std::get_if<advanced_platformer::RangedWeapon>(&*player.primaryAttack);
         const glm::vec2 target = advanced_platformer::centerOf(npc.body.bounds);
         const float halfHeight = player.body.bounds.size.y / 2.0F;
-        return gun != nullptr &&
-               std::ranges::any_of(
-                   playerCells,
-                   [&](Cell cell)
-                   {
-                       const glm::vec2 eyes =
-                           advanced_platformer::feetInCell(map.tileSize(), cell) -
-                           glm::vec2{0.0F, halfHeight};
-                       return advanced_platformer::lineOfSight(map, eyes, target) &&
-                              shotReaches(map, *gun, eyes, target);
-                   });
+        return std::ranges::any_of(
+            items.definitions,
+            [&](const auto& item)
+            {
+                const std::optional<advanced_platformer::RangedWeapon>& gun = item.second.weapon;
+                return gun.has_value() &&
+                       std::ranges::any_of(
+                           playerCells,
+                           [&](Cell cell)
+                           {
+                               const glm::vec2 eyes =
+                                   advanced_platformer::feetInCell(map.tileSize(), cell) -
+                                   glm::vec2{0.0F, halfHeight};
+                               return advanced_platformer::lineOfSight(map, eyes, target) &&
+                                      shotReaches(map, *gun, eyes, target);
+                           });
+            });
     }
 
     bool inTestedRoom(const Route& route, Cell cell)
@@ -999,7 +1000,8 @@ namespace
                            cell == Cell{placement.spawn.x, placement.spawn.y + 1};
                 });
             const advanced_platformer::Actor npc = placedNpc(map, placement, catalogs);
-            if (!playerReachesNpc && !playerShootsNpc(map, player, npc, playerCells) &&
+            if (!playerReachesNpc &&
+                !playerShootsNpc(map, player, npc, playerCells, catalogs.items) &&
                 !npcReachesPlayer(map, npc, playerCells))
             {
                 unmet.push_back(
