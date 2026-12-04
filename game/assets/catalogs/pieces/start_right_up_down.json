@@ -21,7 +21,7 @@
     {
       "id": "bat_dodger_1",
       "definition": "bat_dodger",
-      "spawn": [4, 5]
+      "spawn": [10, 9]
     }
   ]
 }

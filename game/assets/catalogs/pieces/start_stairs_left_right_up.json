@@ -29,6 +29,11 @@
       "id": "zombie_soldier_1",
       "definition": "zombie_soldier",
       "spawn": [10, 10]
+    },
+    {
+      "id": "bat_dodger_1",
+      "definition": "bat_dodger",
+      "spawn": [12, 4]
     }
   ]
 }

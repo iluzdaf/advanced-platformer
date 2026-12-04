@@ -2,6 +2,7 @@ local WeaveSeconds = 0.4
 local WeaveSpeed = 0.5
 local ClimbRise = 1.5
 local DodgeMargin = 10
+local DiveWeave = 0.5
 
 local function targetOf(snapshot)
     return snapshot.targetCenter or snapshot.lastKnownTargetFeet
@@ -53,12 +54,18 @@ return {
             end,
         },
         dive = {
-            description = "Fly straight at the target, biting.",
+            description = "Fly at the target, swinging DiveWeave to the left and right of "
+                .. "its line every WeaveSeconds, biting.",
             update = function(self, snapshot)
                 local target = targetOf(snapshot)
+                local toward = unit(target - snapshot.center)
+                local side = math.floor(snapshot.stateElapsed / WeaveSeconds) % 2 == 0 and 1 or -1
                 return {
                     clearRoute = true,
-                    direction = unit(target - snapshot.center),
+                    direction = {
+                        x = toward.x - toward.y * side * DiveWeave,
+                        y = toward.y + toward.x * side * DiveWeave,
+                    },
                     aimAt = target,
                     primaryAttackPressed = true,
                 }

@@ -1,6 +1,8 @@
 local HoverHeight = 40.0
 local HoverSide = 16.0
 local HoverArrival = 10.0
+local DiveWeave = 0.5
+local DiveWeaveSeconds = 0.2
 
 local function targetOf(snapshot)
     return snapshot.targetCenter or snapshot.lastKnownTargetFeet
@@ -49,13 +51,20 @@ return {
         },
 
         dive = {
-            description = "Entered once perched: dive straight at the target, attacking, until "
-                .. "below it or the dive time is up.",
+            description = "Entered once perched: dive at the target, swinging DiveWeave to the "
+                .. "left and right of its line every DiveWeaveSeconds, attacking, until below "
+                .. "it or the dive time is up.",
             update = function(_, snapshot)
                 local target = targetOf(snapshot)
+                local toward = unit(target - snapshot.center)
+                local swing = math.floor(snapshot.stateElapsed / DiveWeaveSeconds) % 2 == 0
+                        and DiveWeave
+                    or -DiveWeave
                 return {
                     clearRoute = true,
-                    direction = unit(target - snapshot.center),
+                    direction = unit(
+                        vec2(toward.x - toward.y * swing, toward.y + toward.x * swing)
+                    ),
                     aimAt = target,
                     primaryAttackPressed = true,
                 }
