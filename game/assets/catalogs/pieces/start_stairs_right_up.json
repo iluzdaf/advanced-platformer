@@ -23,5 +23,12 @@
       "definition": "coin_pile",
       "spawn": [9, 10]
     }
+  ],
+  "actors": [
+    {
+      "id": "bat_dodger_1",
+      "definition": "bat_dodger",
+      "spawn": [15, 5]
+    }
   ]
 }

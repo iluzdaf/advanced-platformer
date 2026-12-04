@@ -8,15 +8,16 @@ local KiteSecondsLimit = 1.0
 local PotionItem = "Health potion"
 local HoldSecondsLimit = 2.0
 local NoHoldKind = "rat"
+local ShooterKind = "zombie_soldier"
 local FlyerKind = "bat"
-local DodgeDistance = 64.0
-local DodgeSecondsLimit = 0.75
+local DodgeDistance = 96.0
+local DodgeSecondsLimit = 1.5
 local PouncerKind = "spider"
-local PounceKeepAway = 80.0
+local PounceKeepAway = 128.0
 local KeepAwaySecondsLimit = 2.0
 local DoorReplansLimit = 4
 local PushDistance = 48.0
-local LowHealth = 1
+local LowHealth = 2
 local CellSize = 16
 local NoProgressSeconds = 4.0
 local UnstickSecondsLimit = 2.0
@@ -283,6 +284,7 @@ return {
                     and facts.targetInPrimaryRange
                     and snapshot.targetKind ~= nil
                     and snapshot.targetKind ~= NoHoldKind
+                    and snapshot.targetKind ~= ShooterKind
                 )
             then
                 memory.holdSeconds = 0
@@ -450,8 +452,8 @@ return {
             description = "Entered while potionNeeded: at LowHealth health, route to the "
                 .. "nearest health potion in the level the route has not found "
                 .. "unreachable, keeping that potion as the goal while it is still "
-                .. "there, doing the same on the way as travel, so the potion is drunk "
-                .. "as soon as it is in the bag.",
+                .. "there, doing the same on the way as travel; the potion is drunk "
+                .. "from the bag once health is down to 1.",
             update = function(_, snapshot, step, memory)
                 local potion = memory.healTarget
                 if not stillPlaced(snapshot, PotionItem, potion, memory.unreachablePotions) then
@@ -523,8 +525,8 @@ return {
 
         hold = {
             description = "Entered while nonRatInRange: stand and shoot at an opponent in "
-                .. "sight that is not a rat while it is in primary range on the same "
-                .. "surface, for at most HoldSecondsLimit per opponent.",
+                .. "sight that is not a rat or zombie soldier while it is in primary "
+                .. "range on the same surface, for at most HoldSecondsLimit per opponent.",
             update = function(_, snapshot, step, memory)
                 memory.holdSeconds = (memory.holdSeconds or 0) + step
                 return drinkWhenLow(snapshot, attack(snapshot, { clearRoute = true }))
@@ -533,11 +535,13 @@ return {
 
         dodge = {
             description = "Entered while batDiving: run from a bat in sight that is within "
-                .. "DodgeDistance and closing in, aiming and firing at it, for at most"
-                .. " DodgeSecondsLimit per dive.",
+                .. "DodgeDistance and closing in, dropping off ledges if they are in the "
+                .. "way, aiming and firing at it, for at most DodgeSecondsLimit per dive.",
             update = function(_, snapshot, step, memory)
                 memory.dodgeSeconds = (memory.dodgeSeconds or 0) + step
-                return drinkWhenLow(snapshot, backAway(snapshot))
+                local command = backAway(snapshot)
+                command.avoidLedges = false
+                return drinkWhenLow(snapshot, command)
             end,
         },
 

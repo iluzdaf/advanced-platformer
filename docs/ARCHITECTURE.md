@@ -713,7 +713,7 @@ replacement and gameplay control remain later integration work.
   behaviours is a state with transitions that an NPC's machine can take over: `explore`
   routes to the nearest unexplored door until it has seen the exit's room, `travel`
   then routes to the exit, `loot` collects a pickup it shot free, `heal` routes to a health
-  potion at 1 health, `switchWeapon` equips the shotgun for a close opponent, the sniper
+  potion at 2 health and drinks it at 1, `switchWeapon` equips the shotgun for a close opponent, the sniper
   for a far one and otherwise the first loaded of pistol, shotgun and sniper, `unstick` walks and jumps the other way when it has reached no new
   cell for a few seconds, and `kite`, `hold`, `dodge` and `keepAway` answer an opponent,
   each entered on a script fact and limited per approach. `playtestContent` builds that content on top of the shipped catalogs, so
