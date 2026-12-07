@@ -67,6 +67,15 @@ namespace advanced_platformer
         const ItemDefinition& item = itemDefinition(pickup.stack.item);
         if (item.weapon.has_value() && player->inventory->count(item.id) > 0)
         {
+            if (pickup.ammo > 0 && item.ammo.has_value())
+            {
+                pickup.ammo =
+                    player->inventory->add(itemDefinition(*item.ammo), pickup.ammo).remaining;
+                if (pickup.ammo == 0)
+                {
+                    pickupStorage.erase(pickupStorage.begin() + static_cast<std::ptrdiff_t>(index));
+                }
+            }
             return;
         }
         const AddItemResult result = player->inventory->add(item, pickup.stack.quantity);

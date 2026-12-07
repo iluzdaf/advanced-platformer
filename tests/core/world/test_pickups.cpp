@@ -119,7 +119,37 @@ TEST_CASE("A gun pickup puts its ammo in the bag with the gun", "[world][pickups
     REQUIRE(tests::component<advanced_platformer::Inventory>(tests::player(world)).count(1) == 3);
 }
 
-TEST_CASE("A gun already in the bag is not picked up again", "[world][pickups]")
+TEST_CASE("A gun already in the bag gives its ammo and is gone", "[world][pickups]")
+{
+    auto world = makeWorld();
+    tests::player(world).inventory = advanced_platformer::Inventory(3);
+    world.addPickup(pickupAt({18.0F, 20.0F}, {8.0F, 8.0F}, {4, 1}));
+    collect(world);
+    advanced_platformer::Pickup gun = pickupAt({18.0F, 20.0F}, {8.0F, 8.0F}, {4, 1});
+    gun.ammo = 3;
+    world.addPickup(gun);
+    collect(world);
+    REQUIRE(world.pickups().empty());
+    REQUIRE(tests::component<advanced_platformer::Inventory>(tests::player(world)).count(4) == 1);
+    REQUIRE(tests::component<advanced_platformer::Inventory>(tests::player(world)).count(1) == 3);
+}
+
+TEST_CASE("A gun already in the bag keeps the ammo the bag has no room for", "[world][pickups]")
+{
+    auto world = makeWorld();
+    world.addPickup(pickupAt({18.0F, 20.0F}, {8.0F, 8.0F}, {4, 1}));
+    collect(world);
+    advanced_platformer::Pickup gun = pickupAt({18.0F, 20.0F}, {8.0F, 8.0F}, {4, 1});
+    gun.ammo = 7;
+    world.addPickup(gun);
+    collect(world);
+    REQUIRE(world.pickups().size() == 1);
+    REQUIRE(world.pickups()[0].ammo == 2);
+    REQUIRE(tests::component<advanced_platformer::Inventory>(tests::player(world)).count(4) == 1);
+    REQUIRE(tests::component<advanced_platformer::Inventory>(tests::player(world)).count(1) == 5);
+}
+
+TEST_CASE("A gun already in the bag stays when it has no ammo to give", "[world][pickups]")
 {
     auto world = makeWorld();
     tests::player(world).inventory = advanced_platformer::Inventory(3);

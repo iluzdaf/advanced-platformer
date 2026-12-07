@@ -484,8 +484,8 @@ A gun names the item it spends as `ammo` and its shot as a [`ranged` attack](#ac
 ```
 
 A gun has no other `effect`, and its `ammo` must be another item in `items.json`. A gun put
-away before it has recovered keeps that recovery until it is drawn again, and a gun already in the bag is
-not picked up again.
+away before it has recovered keeps that recovery until it is drawn again, and a pickup of a gun already in the bag
+gives only its ammo.
 
 Saves, if added, should store item names: item IDs are assigned at load and can change.
 
