@@ -196,6 +196,13 @@ namespace advanced_platformer
             std::nullopt,
             catalogs.machines);
         player.definitionName = actors.player;
+        if (player.inventory.has_value())
+        {
+            for (const NamedItemStack& stack : actorDefinition(actors, actors.player).startingItems)
+            {
+                player.inventory->add(itemDefinition(catalogs.items, stack.item), stack.quantity);
+            }
+        }
         return player;
     }
 

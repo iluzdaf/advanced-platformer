@@ -209,6 +209,7 @@ jump heights are tuned for 16-pixel tiles.
       "team": "player",
       "health": 3,
       "inventorySlots": 6,
+      "startingItems": [{ "item": "pistol" }, { "item": "ammo", "quantity": 12 }],
       "animations": "player",
       "movement": { "platformer": {} }
     },
@@ -228,7 +229,8 @@ jump heights are tuned for 16-pixel tiles.
 ```
 
 `player` names the player's definition, which needs `health` and `inventorySlots` and
-no `senses`.
+no `senses`. Its `startingItems` are in the bag when a run starts and again after a
+defeat; a starting gun is carried, not equipped.
 
 | Field             | Meaning                                                                                                                   |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -239,6 +241,7 @@ no `senses`.
 | `spriteAnchor`    | `feet` (default) or `center`.                                                                                             |
 | `health`          | Positive.                                                                                                                 |
 | `inventorySlots`  | Positive.                                                                                                                 |
+| `startingItems`   | The player only. A list of `{ "item", "quantity" }` from `items.json`, quantity 1 when left out. They must fit the bag.   |
 | `movement`        | Required. An object with one key: `platformer`, walking and jumping, or `flying`.                                         |
 | `surfaceClimb`    | Climbing walls and ceilings. Needs platformer movement.                                                                   |
 | `senses`          | Makes the actor an NPC. Needs `machine`.                                                                                  |

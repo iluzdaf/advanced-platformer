@@ -5,9 +5,11 @@
 #include "content_diagnostics.hpp"
 #include "content_glaze.hpp"
 #include "content_validation.hpp"
+#include "item_catalog.hpp"
 #include "machine_catalog.hpp"
 
 #include <array>
+#include <cstddef>
 #include <variant>
 #include <filesystem>
 #include <format>
@@ -17,12 +19,16 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <glaze/glaze.hpp>
 #include <glm/vec2.hpp>
 
 #include "advanced_platformer/combat/combat.hpp"
 #include "advanced_platformer/combat/attack.hpp"
+#include "advanced_platformer/inventory/inventory.hpp"
+#include "advanced_platformer/inventory/item.hpp"
+#include "advanced_platformer/level/placements.hpp"
 #include "advanced_platformer/movement/flying_movement.hpp"
 #include "advanced_platformer/movement/platformer_movement.hpp"
 #include "advanced_platformer/movement/pounce.hpp"
@@ -113,6 +119,12 @@ namespace advanced_platformer
 
     using MovementJson = std::variant<PlatformerJson, FlyingJson>;
 
+    struct StartingItemJson
+    {
+        std::string item;
+        std::optional<int> quantity;
+    };
+
     struct ActorJson
     {
         glm::vec2 bodySize{};
@@ -122,6 +134,7 @@ namespace advanced_platformer
         std::optional<std::string> animations;
         std::optional<int> health;
         std::optional<int> inventorySlots;
+        std::optional<std::vector<StartingItemJson>> startingItems;
         MovementJson movement;
         std::optional<WithDefaults<SurfaceClimbConfig>> surfaceClimb;
         std::optional<WithDefaults<NpcSenses>> senses;
@@ -233,6 +246,13 @@ namespace advanced_platformer
             setIfGiven(result.animations, json.animations);
             result.health = json.health;
             result.inventorySlots = json.inventorySlots;
+            if (json.startingItems.has_value())
+            {
+                for (const StartingItemJson& stack : *json.startingItems)
+                {
+                    result.startingItems.push_back({stack.item, stack.quantity.value_or(1)});
+                }
+            }
             result.movement = movementFrom(json.movement);
             result.surfaceClimb = configFrom(json.surfaceClimb);
             result.senses = configFrom(json.senses);
@@ -266,6 +286,13 @@ namespace advanced_platformer
                 catch (const std::invalid_argument& error)
                 {
                     failJson({}, fieldPath("actors", entry.first), error.what());
+                }
+                if (!entry.second.startingItems.empty() && entry.first != catalog.player)
+                {
+                    failJson(
+                        {},
+                        fieldPath(fieldPath("actors", entry.first), "startingItems"),
+                        "only the player definition takes startingItems");
                 }
             }
             const auto& player = actorDefinition(catalog, catalog.player);
@@ -311,6 +338,37 @@ namespace advanced_platformer
         }
         validateInFile(sourceName, [&] { validateActorCatalog(result, animations, machines); });
         return result;
+    }
+
+    void validateStartingItems(
+        const ActorCatalog& catalog,
+        const ItemCatalog& items,
+        std::string_view sourceName)
+    {
+        const ActorDefinition& player = actorDefinition(catalog, catalog.player);
+        if (player.startingItems.empty())
+        {
+            return;
+        }
+        const std::string path = fieldPath(fieldPath("actors", catalog.player), "startingItems");
+        Inventory bag{static_cast<std::size_t>(player.inventorySlots.value_or(0))};
+        for (const NamedItemStack& stack : player.startingItems)
+        {
+            try
+            {
+                const ItemStack composed = composeItemStack(items, stack);
+                if (bag.add(itemDefinition(items, stack.item), composed.quantity).remaining > 0)
+                {
+                    throw std::invalid_argument(
+                        std::format(
+                            "{} of '{}' do not fit in the bag", stack.quantity, stack.item));
+                }
+            }
+            catch (const std::invalid_argument& error)
+            {
+                failJson(sourceName, path, error.what());
+            }
+        }
     }
 
     void validateActorAtlasRegions(

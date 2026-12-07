@@ -14,6 +14,7 @@
 #include "advanced_platformer/movement/pounce.hpp"
 #include "content/actor_definition.hpp"
 #include "content/animation_catalog.hpp"
+#include "content/item_catalog.hpp"
 #include "content/machine_catalog.hpp"
 #include "advanced_platformer/combat/combat.hpp"
 #include "advanced_platformer/movement/platformer_movement.hpp"
@@ -66,6 +67,83 @@ TEST_CASE("Actor JSON accepts custom names and configures component choices", "[
     REQUIRE_FALSE(actor.platformerMovement.has_value());
     REQUIRE_THROWS_AS(
         advanced_platformer::actorDefinition(catalog, "missing"), std::invalid_argument);
+}
+
+namespace
+{
+    advanced_platformer::ItemCatalog startingItemFixtureItems()
+    {
+        return advanced_platformer::parseItemCatalog(
+            R"({"items":{
+            "key":{"name":"Fixture key","icon":{"position":[0,0],"size":[8,8]},"maximumStack":2},
+            "medicine":{"name":"Fixture medicine","icon":{"position":[8,0],"size":[8,8]},
+                        "maximumStack":3}
+        }})",
+            "items.json");
+    }
+}
+
+TEST_CASE("The player definition lists the items a new run starts with", "[app][actors][json]")
+{
+    const auto catalog = advanced_platformer::parseActorCatalog(
+        R"({"player":"hero","actors":{"hero":{"bodySize":[12,20],"movement":{"platformer":{}},
+        "health":3,"inventorySlots":2,
+        "startingItems":[{"item":"key"},{"item":"medicine","quantity":3}]}}})",
+        "actors.json",
+        {});
+    const auto& items = advanced_platformer::actorDefinition(catalog, "hero").startingItems;
+    REQUIRE(items.size() == 2);
+    REQUIRE(items[0].item == "key");
+    REQUIRE(items[0].quantity == 1);
+    REQUIRE(items[1].item == "medicine");
+    REQUIRE(items[1].quantity == 3);
+    REQUIRE_NOTHROW(
+        advanced_platformer::validateStartingItems(
+            catalog, startingItemFixtureItems(), "actors.json"));
+}
+
+TEST_CASE("Starting items must be known items that fit the player's bag", "[app][actors][json]")
+{
+    auto actorJson = tests::parseJson(
+        R"({"player":"hero","actors":{"hero":{"bodySize":[12,20],"movement":{"platformer":{}},
+        "health":3,"inventorySlots":1,"startingItems":[{"item":"medicine","quantity":3}]}}})");
+    std::string end;
+    SECTION("Unknown item")
+    {
+        actorJson["actors"]["hero"]["startingItems"][0]["item"] = "missing";
+        end = "missing";
+    }
+    SECTION("Quantity below one")
+    {
+        actorJson["actors"]["hero"]["startingItems"][0]["quantity"] = 0;
+        end = "item quantity must be positive";
+    }
+    SECTION("More than the bag holds")
+    {
+        actorJson["actors"]["hero"]["startingItems"][0]["quantity"] = 4;
+        end = "4 of 'medicine' do not fit in the bag";
+    }
+    const auto catalog =
+        advanced_platformer::parseActorCatalog(tests::dumpJson(actorJson), "actors.json", {});
+    REQUIRE_THROWS_WITH(
+        advanced_platformer::validateStartingItems(
+            catalog, startingItemFixtureItems(), "actors.json"),
+        Catch::Matchers::StartsWith("actors.json: actors.hero.startingItems") &&
+            Catch::Matchers::ContainsSubstring(end));
+}
+
+TEST_CASE("Only the player definition takes starting items", "[app][actors][json]")
+{
+    REQUIRE_THROWS_WITH(
+        advanced_platformer::parseActorCatalog(
+            R"({"player":"hero","actors":{
+            "hero":{"bodySize":[12,20],"movement":{"platformer":{}},"health":3,"inventorySlots":2},
+            "scout":{"bodySize":[8,6],"movement":{"flying":{"speed":25}},
+                     "startingItems":[{"item":"key"}]}}})",
+            "actors.json",
+            {}),
+        Catch::Matchers::StartsWith("actors.json: actors.scout.startingItems") &&
+            Catch::Matchers::EndsWith("only the player definition takes startingItems"));
 }
 
 TEST_CASE("Actor JSON configures climbing without exposing attachment state", "[app][actors][json]")

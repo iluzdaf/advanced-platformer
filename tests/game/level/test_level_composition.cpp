@@ -7,7 +7,9 @@
 
 #include "level/level_composition.hpp"
 #include "content/game_catalogs.hpp"
+#include "content/item_catalog.hpp"
 #include "content/room_pieces.hpp"
+#include "advanced_platformer/inventory/inventory.hpp"
 #include "advanced_platformer/movement/platformer_movement.hpp"
 #include "advanced_platformer/movement/surface_climb.hpp"
 #include "advanced_platformer/math/aabb.hpp"
@@ -57,6 +59,24 @@ TEST_CASE("A level composes an actor from its catalog definition", "[app][actors
     REQUIRE(
         tests::component<advanced_platformer::PlatformerMovement>(actor).config.maximumSpeed == 23);
     REQUIRE(advanced_platformer::feetOf(actor.body.bounds).x == 152);
+}
+
+TEST_CASE("A new player's bag holds the starting items of its definition", "[app][actors]")
+{
+    auto gameCatalogs = advanced_platformer::loadGameCatalogs("tests/fixtures/catalogs");
+    gameCatalogs.actors.definitions.at(gameCatalogs.actors.player).startingItems = {
+        {"key", 1}, {"medicine", 2}};
+    const advanced_platformer::Actor player = advanced_platformer::composePlayer(gameCatalogs, 0);
+    const advanced_platformer::Inventory bag =
+        player.inventory.value_or(advanced_platformer::Inventory(0));
+    REQUIRE(bag.count(advanced_platformer::itemDefinition(gameCatalogs.items, "key").id) == 1);
+    REQUIRE(bag.count(advanced_platformer::itemDefinition(gameCatalogs.items, "medicine").id) == 2);
+    REQUIRE(
+        advanced_platformer::composePlayer(
+            advanced_platformer::loadGameCatalogs("tests/fixtures/catalogs"), 0)
+            .inventory.value_or(advanced_platformer::Inventory(1))
+            .slots()
+            .front() == std::nullopt);
 }
 
 TEST_CASE("A climber placed off the ground spawns clinging to a ceiling or wall", "[app][actors]")

@@ -8,6 +8,7 @@
 
 #include "actor_definition.hpp"
 #include "animation_catalog.hpp"
+#include "item_catalog.hpp"
 #include "machine_catalog.hpp"
 
 namespace advanced_platformer
@@ -23,6 +24,11 @@ namespace advanced_platformer
         std::string_view sourceName,
         const AnimationCatalog& animations,
         const MachineCatalog& machines = {});
+
+    void validateStartingItems(
+        const ActorCatalog& catalog,
+        const ItemCatalog& items,
+        std::string_view sourceName);
 
     void validateActorAtlasRegions(
         const ActorCatalog& catalog,

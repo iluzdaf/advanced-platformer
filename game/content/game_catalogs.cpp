@@ -25,6 +25,8 @@ namespace advanced_platformer
         catalogs.actors = loadActorCatalog(
             catalogDirectory / "actors.json", catalogs.animations, catalogs.machines);
         catalogs.items = loadItemCatalog(catalogDirectory / "items.json");
+        validateStartingItems(
+            catalogs.actors, catalogs.items, (catalogDirectory / "actors.json").string());
         catalogs.pickups = loadPickupCatalog(catalogDirectory / "pickups.json", catalogs.items);
         catalogs.exits = loadExitCatalog(catalogDirectory / "exits.json");
         catalogs.hudIcons = loadHudIcons(catalogDirectory / "hud.json");
