@@ -182,9 +182,10 @@ team, and life state, plus optional components.
   before it can fire in `gunRecoveryLeft` until it is drawn again, so a swap cannot skip its recovery.
   `Actor::equippedWeapon` names the gun in the primary attack slot, and `holsterWeapon` empties
   that slot when the gun is used again or `updateAttacks` finds no ammo left, so an actor that
-  equips guns has no primary attack of its own: the player's primary attack comes only from the guns it picks up. While the primary slot is empty, a primary press uses the secondary attack, so the player's one fire button bites until a gun is drawn. Each shot of the primary attack spends one ammo while a gun is equipped, and the
+  equips guns has no primary attack of its own: the player's primary attack comes only from the guns in its bag, the ones its definition starts a run with and the ones it picks up. While the primary slot is empty, a primary press uses the secondary attack, so the player's one fire button bites until a gun is drawn. Each shot of the primary attack spends one ammo while a gun is equipped, and the
   equipped gun carries over to the next level and through a hot reload. A gun pickup's `ammo` goes into the bag with the gun. A pickup of a gun
-  the bag already holds stays where it is.
+  the bag already holds gives only its ammo: it is gone once the bag has taken all of it, and
+  stays with the rest, or with none to give, otherwise.
 - `World::addActor` checks component combinations. Level validation checks placement
   against the map.
 - Systems read the components they need. There is no actor subclass or virtual dispatch.

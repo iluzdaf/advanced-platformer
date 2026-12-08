@@ -209,6 +209,7 @@ jump heights are tuned for 16-pixel tiles.
       "team": "player",
       "health": 3,
       "inventorySlots": 6,
+      "startingItems": [{ "item": "pistol" }, { "item": "ammo", "quantity": 12 }],
       "animations": "player",
       "movement": { "platformer": {} }
     },
@@ -228,7 +229,8 @@ jump heights are tuned for 16-pixel tiles.
 ```
 
 `player` names the player's definition, which needs `health` and `inventorySlots` and
-no `senses`.
+no `senses`. Its `startingItems` are in the bag when a run starts and again after a
+defeat; a starting gun is carried, not equipped.
 
 | Field             | Meaning                                                                                                                   |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -239,6 +241,7 @@ no `senses`.
 | `spriteAnchor`    | `feet` (default) or `center`.                                                                                             |
 | `health`          | Positive.                                                                                                                 |
 | `inventorySlots`  | Positive.                                                                                                                 |
+| `startingItems`   | The player only. A list of `{ "item", "quantity" }` from `items.json`, quantity 1 when left out. They must fit the bag.   |
 | `movement`        | Required. An object with one key: `platformer`, walking and jumping, or `flying`.                                         |
 | `surfaceClimb`    | Climbing walls and ceilings. Needs platformer movement.                                                                   |
 | `senses`          | Makes the actor an NPC. Needs `machine`.                                                                                  |
@@ -481,8 +484,8 @@ A gun names the item it spends as `ammo` and its shot as a [`ranged` attack](#ac
 ```
 
 A gun has no other `effect`, and its `ammo` must be another item in `items.json`. A gun put
-away before it has recovered keeps that recovery until it is drawn again, and a gun already in the bag is
-not picked up again.
+away before it has recovered keeps that recovery until it is drawn again, and a pickup of a gun already in the bag
+gives only its ammo.
 
 Saves, if added, should store item names: item IDs are assigned at load and can change.
 

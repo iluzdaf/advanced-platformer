@@ -7,6 +7,7 @@
       "animations": "player",
       "health": 3,
       "inventorySlots": 6,
+      "startingItems": [{ "item": "pistol" }, { "item": "ammo", "quantity": 12 }],
       "movement": { "platformer": {} },
       "secondaryAttack": { "bite": {} }
     },
