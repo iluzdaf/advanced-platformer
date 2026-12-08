@@ -21,6 +21,7 @@ namespace advanced_platformer
     {
         bool targetVisible = false;
         bool heardLanding = false;
+        bool heardShot = false;
     };
 
     struct NpcSenses

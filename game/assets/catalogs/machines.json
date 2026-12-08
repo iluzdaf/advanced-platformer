@@ -252,6 +252,15 @@
           }
         },
         {
+          "from": "sleep",
+          "to": "charge",
+          "when": {
+            "heardShot": true,
+            "targetOnSameSurface": true,
+            "targetWithinNoticeDistance": true
+          }
+        },
+        {
           "from": "charge",
           "to": "stunned",
           "when": {

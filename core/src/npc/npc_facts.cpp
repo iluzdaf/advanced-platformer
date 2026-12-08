@@ -128,6 +128,7 @@ namespace advanced_platformer
         facts.targetWithinStandoffDistance =
             target != nullptr && targetIsWithinStandoffDistance(actor, brain);
         facts.heardLanding = perception.heardLanding;
+        facts.heardShot = perception.heardShot;
         facts.targetOnSameSurface = target != nullptr && targetIsOnSameSurface(map, actor, *target);
         facts.targetWithinNoticeDistance =
             target != nullptr && targetIsWithinNoticeDistance(actor, *target);

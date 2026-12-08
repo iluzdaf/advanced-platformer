@@ -220,6 +220,50 @@ TEST_CASE("A landing across a broken run is not heard", "[npc][senses][noise]")
     REQUIRE_FALSE(tests::component<advanced_platformer::NpcPerception>(world, npcId).heardLanding);
 }
 
+TEST_CASE("A shot is heard once by a ground NPC on the same run", "[npc][senses][noise]")
+{
+    const advanced_platformer::TileMap map =
+        tests::TileMapBuilder({"............", "............", "............", "############"});
+    advanced_platformer::World world;
+    const auto playerId = tests::addPlayer(world, makePlayer({72.0F, 48.0F}));
+    const auto npcId = world.addActor(
+        tests::ActorBuilder::sized({12.0F, 12.0F})
+            .atFeet({24.0F, 48.0F})
+            .platforming()
+            .onTeam(advanced_platformer::Team::Enemy)
+            .thinking({64.0F, 1.0F}));
+    tests::component<advanced_platformer::PlatformerMovement>(actor(world, npcId)).grounded = true;
+    world.recordEvent({playerId, {72.0F, 48.0F}, advanced_platformer::WorldEventKind::Shot});
+
+    advanced_platformer::updateNpcSenses(map, world, 0.1F);
+    REQUIRE(tests::component<advanced_platformer::NpcPerception>(world, npcId).heardShot);
+    REQUIRE_FALSE(tests::component<advanced_platformer::NpcPerception>(world, npcId).heardLanding);
+    REQUIRE(tests::component<advanced_platformer::NpcBrain>(world, npcId).target == playerId);
+    advanced_platformer::updateNpcSenses(map, world, 0.1F);
+    REQUIRE_FALSE(tests::component<advanced_platformer::NpcPerception>(world, npcId).heardShot);
+}
+
+TEST_CASE(
+    "A shot across a broken run is remembered but not heard as a shot",
+    "[npc][senses][noise]")
+{
+    const advanced_platformer::TileMap map =
+        tests::TileMapBuilder({"........", "........", "........", "###..###"});
+    advanced_platformer::World world;
+    const auto playerId = tests::addPlayer(world, makePlayer({104.0F, 48.0F}));
+    const auto npcId = world.addActor(
+        tests::ActorBuilder::sized({12.0F, 12.0F})
+            .atFeet({24.0F, 48.0F})
+            .platforming()
+            .onTeam(advanced_platformer::Team::Enemy)
+            .thinking({128.0F, 1.0F}));
+    tests::component<advanced_platformer::PlatformerMovement>(actor(world, npcId)).grounded = true;
+    world.recordEvent({playerId, {104.0F, 48.0F}, advanced_platformer::WorldEventKind::Shot});
+    advanced_platformer::updateNpcSenses(map, world, 0.1F);
+    REQUIRE_FALSE(tests::component<advanced_platformer::NpcPerception>(world, npcId).heardShot);
+    REQUIRE(tests::component<advanced_platformer::NpcBrain>(world, npcId).target == playerId);
+}
+
 TEST_CASE("Sight-blocking cover hides whoever stands in it", "[npc][senses]")
 {
     const advanced_platformer::TileMap map =
@@ -422,12 +466,14 @@ TEST_CASE("A noise batch preserves landing facts alongside shots", "[npc][senses
 
     advanced_platformer::updateNpcSenses(map, world, 0.1F);
     REQUIRE(tests::component<advanced_platformer::NpcPerception>(world, npcId).heardLanding);
+    REQUIRE(tests::component<advanced_platformer::NpcPerception>(world, npcId).heardShot);
     REQUIRE_FALSE(tests::component<advanced_platformer::NpcPerception>(world, npcId).targetVisible);
     REQUIRE(
         tests::component<advanced_platformer::NpcBrain>(world, npcId).lastKnownTargetFeet ==
         glm::vec2{80.0F, 48.0F});
     advanced_platformer::updateNpcSenses(map, world, 0.1F);
     REQUIRE_FALSE(tests::component<advanced_platformer::NpcPerception>(world, npcId).heardLanding);
+    REQUIRE_FALSE(tests::component<advanced_platformer::NpcPerception>(world, npcId).heardShot);
     REQUIRE_NEAR(
         tests::component<advanced_platformer::NpcBrain>(world, npcId).targetMemoryRemaining, 0.9F);
 }

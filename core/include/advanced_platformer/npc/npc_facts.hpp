@@ -22,6 +22,7 @@ namespace advanced_platformer
         bool secondaryActive = false;
         bool targetWithinStandoffDistance = false;
         bool heardLanding = false;
+        bool heardShot = false;
         bool targetOnSameSurface = false;
         bool targetWithinNoticeDistance = false;
         bool movementBlocked = false;

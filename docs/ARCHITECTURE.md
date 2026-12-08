@@ -289,7 +289,7 @@ team, and life state, plus optional components.
 | Part                | What it holds or does                                                                                   |
 | ------------------- | ------------------------------------------------------------------------------------------------------- |
 | `NpcSenses`         | Notice distance, standoff distance, memory duration, and search duration                                |
-| `NpcPerception`     | `targetVisible` and `heardLanding`, replaced each sensing update                                        |
+| `NpcPerception`     | `targetVisible`, `heardLanding`, and `heardShot`, replaced each sensing update                          |
 | `NpcBrain`          | The remembered target's ID, last known feet, memory remaining, and its `RoomDiscovery`                  |
 | `NpcFacts`          | A snapshot gathered each update from perception, memory, movement, and attacks                          |
 | `NpcMachine`        | The machine from `machines.json`: active state, its elapsed time, and how long each transition has held |
