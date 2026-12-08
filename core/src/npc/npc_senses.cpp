@@ -92,15 +92,20 @@ namespace advanced_platformer
                 {
                     continue;
                 }
+                const bool onGroundRun = npc.actor.platformerMovement.has_value() &&
+                                         npc.actor.platformerMovement->grounded &&
+                                         onSameGroundRun(map, npc.actor.body.bounds, noiseBounds);
                 if (noise.kind == WorldEventKind::Landing)
                 {
-                    if (!npc.actor.platformerMovement.has_value() ||
-                        !npc.actor.platformerMovement->grounded ||
-                        !onSameGroundRun(map, npc.actor.body.bounds, noiseBounds))
+                    if (!onGroundRun)
                     {
                         continue;
                     }
                     npc.perception.heardLanding = true;
+                }
+                if (noise.kind == WorldEventKind::Shot && onGroundRun)
+                {
+                    npc.perception.heardShot = true;
                 }
                 heardNoise = true;
                 rememberTarget(npc.brain, *source, npc.senses);
