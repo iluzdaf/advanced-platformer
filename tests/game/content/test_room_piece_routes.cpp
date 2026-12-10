@@ -881,8 +881,9 @@ namespace
         {
             for (int x = 1; x < catalog.roomSize.width - 1; ++x)
             {
-                if (level.mapRows[static_cast<std::size_t>(origin.y + y)]
-                                 [static_cast<std::size_t>(origin.x + x)] !=
+                const int mapY = origin.y + y;
+                const int mapX = origin.x + x;
+                if (level.mapRows[static_cast<std::size_t>(mapY)][static_cast<std::size_t>(mapX)] !=
                     piece.rows[static_cast<std::size_t>(y)][static_cast<std::size_t>(x)])
                 {
                     return true;
