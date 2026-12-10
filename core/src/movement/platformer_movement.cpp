@@ -164,8 +164,8 @@ namespace advanced_platformer
                                    !isFiniteNonNegative(config.maximumFallSpeed) ||
                                    !isFiniteNonNegative(config.coyoteDuration) ||
                                    !isFiniteNonNegative(config.jumpBufferDuration) ||
-                                   !isFiniteNonNegative(config.mantleHeight) ||
-                                   !isFiniteNonNegative(config.mantleDuration);
+                                   !isFiniteNonNegative(config.ledgeHangDuration) ||
+                                   !isFiniteNonNegative(config.ledgeClimbDuration);
         if (invalidConfig)
         {
             throw std::invalid_argument("Platformer movement configuration cannot be negative");
@@ -206,34 +206,6 @@ namespace advanced_platformer
             return true;
         }
 
-        std::optional<float> ledgeTopBeside(
-            const TileMap& map,
-            const Aabb& bounds,
-            int side,
-            float reach)
-        {
-            const int tileSize = map.tileSize();
-            const float probeX =
-                side > 0 ? rightOf(bounds) + EdgeTolerance : bounds.topLeft.x - EdgeTolerance;
-            const float feet = bottomOf(bounds);
-            const int column = cellAt(tileSize, {probeX, feet}).x;
-            const int lowest = cellAt(tileSize, {probeX, feet - EdgeTolerance}).y;
-            const int highest = cellAt(tileSize, {probeX, feet - reach}).y;
-            for (int row = lowest; row >= highest; --row)
-            {
-                if (!map.blocksMovement({column, row}) || map.blocksMovement({column, row - 1}))
-                {
-                    continue;
-                }
-                const float top = static_cast<float>(row * tileSize);
-                if (top < feet - EdgeTolerance && feet - top <= reach)
-                {
-                    return top;
-                }
-            }
-            return std::nullopt;
-        }
-
         Aabb spanning(const Aabb& first, const Aabb& second)
         {
             const glm::vec2 topLeft = glm::min(first.topLeft, second.topLeft);
@@ -242,60 +214,113 @@ namespace advanced_platformer
             return {topLeft, bottomRight - topLeft};
         }
 
-        void startMantle(
+        int sideOf(float direction)
+        {
+            if (direction < 0.0F)
+            {
+                return -1;
+            }
+            return direction > 0.0F ? 1 : 0;
+        }
+
+        std::optional<float> ledgeTopPassed(
+            const TileMap& map,
+            const Aabb& bounds,
+            float previousTop,
+            int side)
+        {
+            const int tileSize = map.tileSize();
+            const float probeX =
+                side > 0 ? rightOf(bounds) + EdgeTolerance : bounds.topLeft.x - EdgeTolerance;
+            const Cell ledge = cellAt(tileSize, {probeX, bounds.topLeft.y});
+            const float top = static_cast<float>(ledge.y * tileSize);
+            if (previousTop >= top || !map.blocksMovement(ledge) ||
+                map.blocksMovement({ledge.x, ledge.y - 1}))
+            {
+                return std::nullopt;
+            }
+            return top;
+        }
+
+        void grabLedge(
             const TileMap& map,
             Body& body,
             PlatformerMovement& movement,
             const InputIntentions& intentions,
-            const CollisionContacts& contacts)
+            const CollisionContacts& contacts,
+            float previousTop)
         {
-            const int side = intentions.direction.x < 0.0F   ? -1
-                             : intentions.direction.x > 0.0F ? 1
-                                                             : 0;
+            const int side = sideOf(intentions.direction.x);
             const bool pressingIntoWall =
                 (side < 0 && contacts.left) || (side > 0 && contacts.right);
-            if (movement.config.mantleHeight <= 0.0F || movement.grounded || !intentions.jumpHeld ||
-                body.velocity.y < 0.0F || !pressingIntoWall)
+            if (!movement.config.grabsLedges || movement.grounded || body.velocity.y < 0.0F ||
+                intentions.direction.y > 0.0F || !pressingIntoWall)
             {
                 return;
             }
-            const std::optional<float> top =
-                ledgeTopBeside(map, body.bounds, side, movement.config.mantleHeight);
+            const std::optional<float> top = ledgeTopPassed(map, body.bounds, previousTop, side);
             if (!top.has_value())
             {
                 return;
             }
             const glm::vec2 size = body.bounds.size;
-            const Aabb corner{{body.bounds.topLeft.x, *top - size.y}, size};
+            const Aabb hang{{body.bounds.topLeft.x, *top}, size};
+            const Aabb corner{{hang.topLeft.x, *top - size.y}, size};
             const Aabb end{
-                {body.bounds.topLeft.x + static_cast<float>(side) * size.x, *top - size.y}, size};
-            if (!fitsAt(map, spanning(corner, body.bounds)) || !fitsAt(map, spanning(corner, end)))
+                {hang.topLeft.x + static_cast<float>(side) * size.x, *top - size.y}, size};
+            if (!fitsAt(map, hang) || !fitsAt(map, spanning(corner, hang)) ||
+                !fitsAt(map, spanning(corner, end)))
             {
                 return;
             }
-            movement.mantle = Mantle{body.bounds.topLeft, corner.topLeft, end.topLeft, 0.0F};
+            body.bounds.topLeft = hang.topLeft;
             body.velocity = {0.0F, 0.0F};
+            movement.ledge = LedgeHold{side, hang.topLeft, corner.topLeft, end.topLeft};
         }
 
-        CollisionContacts continueMantle(
+        CollisionContacts hangFromLedge(
             Body& body,
             PlatformerMovement& movement,
-            Mantle& mantle,
+            LedgeHold& ledge,
+            const InputIntentions& intentions,
             float deltaTime)
         {
-            mantle.elapsed += deltaTime;
-            const float rise = glm::distance(mantle.start, mantle.corner);
-            const float across = glm::distance(mantle.corner, mantle.end);
+            const int pressing = sideOf(intentions.direction.x);
+            if (intentions.direction.y > 0.0F || pressing == -ledge.side)
+            {
+                movement.ledge.reset();
+                return {};
+            }
+            ledge.hung += deltaTime;
+            ledge.released = ledge.released || pressing != ledge.side;
+            const bool heldLongEnough = ledge.hung >= movement.config.ledgeHangDuration;
+            if (intentions.jumpPressed ||
+                (pressing == ledge.side && (ledge.released || heldLongEnough)))
+            {
+                ledge.climbing = true;
+                movement.jumpBufferRemaining = 0.0F;
+            }
+            body.velocity = {0.0F, 0.0F};
+            return {.left = ledge.side < 0, .right = ledge.side > 0};
+        }
+
+        CollisionContacts climbOverLedge(
+            Body& body,
+            PlatformerMovement& movement,
+            LedgeHold& ledge,
+            float deltaTime)
+        {
+            ledge.elapsed += deltaTime;
+            const float rise = glm::distance(ledge.hang, ledge.corner);
+            const float across = glm::distance(ledge.corner, ledge.end);
+            const float duration = movement.config.ledgeClimbDuration;
             const float progress =
-                movement.config.mantleDuration > 0.0F
-                    ? std::min(1.0F, mantle.elapsed / movement.config.mantleDuration)
-                    : 1.0F;
+                duration > 0.0F ? std::min(1.0F, ledge.elapsed / duration) : 1.0F;
             const float travelled = progress * (rise + across);
             const glm::vec2 position =
                 travelled <= rise
-                    ? mantle.start +
-                          (mantle.corner - mantle.start) * (rise > 0.0F ? travelled / rise : 1.0F)
-                    : mantle.corner + (mantle.end - mantle.corner) * ((travelled - rise) / across);
+                    ? ledge.hang + (ledge.corner - ledge.hang) * (travelled / rise)
+                    : ledge.corner + (ledge.end - ledge.corner) * ((travelled - rise) / across);
             body.velocity = deltaTime > 0.0F ? (position - body.bounds.topLeft) / deltaTime
                                              : glm::vec2{0.0F, 0.0F};
             body.bounds.topLeft = position;
@@ -303,7 +328,7 @@ namespace advanced_platformer
             {
                 return {};
             }
-            movement.mantle.reset();
+            movement.ledge.reset();
             movement.grounded = true;
             movement.coyoteRemaining = movement.config.coyoteDuration;
             body.velocity = {0.0F, 0.0F};
@@ -320,10 +345,19 @@ namespace advanced_platformer
     {
         validate(movement.config, intentions, deltaTime);
         updateTimers(movement, intentions, deltaTime);
-        if (movement.mantle.has_value())
+        if (movement.ledge.has_value())
         {
             movement.blocked = false;
-            return continueMantle(body, movement, *movement.mantle, deltaTime);
+            if (movement.ledge->climbing)
+            {
+                return climbOverLedge(body, movement, *movement.ledge, deltaTime);
+            }
+            const CollisionContacts holding =
+                hangFromLedge(body, movement, *movement.ledge, intentions, deltaTime);
+            if (movement.ledge.has_value())
+            {
+                return holding;
+            }
         }
         updateHorizontalVelocity(body, movement, intentions, deltaTime);
         startBufferedJump(body, movement, intentions.jumpPressed);
@@ -331,10 +365,11 @@ namespace advanced_platformer
 
         const bool stoppedAtLedge = stopAtLedge(map, body, movement, intentions, deltaTime);
 
+        const float previousTop = body.bounds.topLeft.y;
         const CollisionContacts contacts = moveBody(map, body, deltaTime);
         movement.blocked = stoppedAtLedge || contacts.left || contacts.right;
         movement.grounded = contacts.ground;
-        startMantle(map, body, movement, intentions, contacts);
+        grabLedge(map, body, movement, intentions, contacts, previousTop);
         return contacts;
     }
 }

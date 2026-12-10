@@ -8,7 +8,7 @@
       "health": 3,
       "inventorySlots": 6,
       "startingItems": [{ "item": "pistol" }, { "item": "ammo", "quantity": 12 }],
-      "movement": { "platformer": { "mantleHeight": 16 } },
+      "movement": { "platformer": { "grabsLedges": true } },
       "secondaryAttack": { "bite": {} }
     },
     "zombie": {

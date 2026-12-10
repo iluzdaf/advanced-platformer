@@ -67,27 +67,42 @@ namespace
         return rows;
     }
 
-    Body bodyBesideLedge(float feetBelowLedge, float height = 12.0F)
+    Body fallingBesideLedge(float top)
     {
-        return {
-            {{LedgeFace - 12.0F, LedgeTop + feetBelowLedge - height}, {12.0F, height}},
-            {0.0F, 0.0F}};
+        return {{{LedgeFace - 12.0F, top}, {12.0F, 20.0F}}, {0.0F, 300.0F}};
     }
 
-    PlatformerMovement makeMantlingMovement()
+    PlatformerMovement makeGrabbingMovement()
     {
         PlatformerMovement movement = makeMovement();
-        movement.config.mantleHeight = 12.0F;
-        movement.config.mantleDuration = 0.15F;
+        movement.config.grabsLedges = true;
+        movement.config.ledgeClimbDuration = 0.15F;
         return movement;
     }
 
-    InputIntentions pressingRight()
+    InputIntentions pressing(float x, float y = 0.0F)
     {
         InputIntentions intentions;
-        intentions.direction.x = 1.0F;
-        intentions.jumpHeld = true;
+        intentions.direction = {x, y};
         return intentions;
+    }
+
+    void hangFromLedge(const TileMap& map, Body& body, PlatformerMovement& movement)
+    {
+        body = fallingBesideLedge(LedgeTop - 2.0F);
+        advanced_platformer::updatePlatformerMovement(map, body, movement, pressing(1.0F), 0.01F);
+    }
+
+    void stepWhileOnLedge(
+        const TileMap& map,
+        Body& body,
+        PlatformerMovement& movement,
+        const InputIntentions& intentions)
+    {
+        for (int tick = 0; tick < 30 && movement.ledge.has_value(); ++tick)
+        {
+            advanced_platformer::updatePlatformerMovement(map, body, movement, intentions, 0.01F);
+        }
     }
 
 }
@@ -328,95 +343,170 @@ TEST_CASE("Releasing jump early produces a shorter jump", "[movement][platformer
 }
 
 TEST_CASE(
-    "A falling actor holding jump into a wall pulls up onto a ledge within reach",
-    "[movement][platformer][mantle]")
+    "A falling actor pressing into a wall catches the ledge and hangs",
+    "[movement][platformer][ledge]")
 {
     const TileMap map = tests::TileMapBuilder(ledgeRows());
-    Body body = bodyBesideLedge(8.0F);
-    PlatformerMovement movement = makeMantlingMovement();
+    PlatformerMovement movement = makeGrabbingMovement();
+    Body body;
 
-    advanced_platformer::updatePlatformerMovement(map, body, movement, pressingRight(), 0.01F);
+    hangFromLedge(map, body, movement);
 
-    REQUIRE(movement.mantle.has_value());
+    REQUIRE(movement.ledge.has_value());
     REQUIRE_FALSE(movement.grounded);
+    REQUIRE_NEAR(body.bounds.topLeft.y, LedgeTop);
+    REQUIRE(body.velocity == glm::vec2{0.0F, 0.0F});
 
-    for (int tick = 0; tick < 20 && movement.mantle.has_value(); ++tick)
+    for (int tick = 0; tick < 50; ++tick)
     {
-        advanced_platformer::updatePlatformerMovement(map, body, movement, pressingRight(), 0.01F);
+        advanced_platformer::updatePlatformerMovement(map, body, movement, pressing(0.0F), 0.01F);
     }
 
-    REQUIRE_FALSE(movement.mantle.has_value());
-    REQUIRE(movement.grounded);
-    REQUIRE_NEAR(body.bounds.topLeft.x, LedgeFace);
-    REQUIRE_NEAR(body.bounds.topLeft.y + body.bounds.size.y, LedgeTop);
-    REQUIRE(body.velocity == glm::vec2{0.0F, 0.0F});
+    REQUIRE(movement.ledge.has_value());
+    REQUIRE_NEAR(body.bounds.topLeft.y, LedgeTop);
 }
 
-TEST_CASE("A mantle rises first and then moves onto the ledge", "[movement][platformer][mantle]")
+TEST_CASE(
+    "Holding toward the ledge climbs over after a short hang",
+    "[movement][platformer][ledge]")
 {
     const TileMap map = tests::TileMapBuilder(ledgeRows());
-    Body body = bodyBesideLedge(8.0F);
-    PlatformerMovement movement = makeMantlingMovement();
-    advanced_platformer::updatePlatformerMovement(map, body, movement, pressingRight(), 0.01F);
-    const float startX = body.bounds.topLeft.x;
+    PlatformerMovement movement = makeGrabbingMovement();
+    Body body;
+    hangFromLedge(map, body, movement);
 
-    advanced_platformer::updatePlatformerMovement(map, body, movement, pressingRight(), 0.03F);
+    for (int tick = 0; tick < 15; ++tick)
+    {
+        advanced_platformer::updatePlatformerMovement(map, body, movement, pressing(1.0F), 0.01F);
+    }
 
-    REQUIRE_NEAR(body.bounds.topLeft.x, startX);
-    REQUIRE(body.velocity.y < 0.0F);
+    REQUIRE(movement.ledge.has_value());
+    const bool climbing = movement.ledge.has_value() && movement.ledge->climbing;
+    REQUIRE_FALSE(climbing);
 
-    advanced_platformer::updatePlatformerMovement(map, body, movement, pressingRight(), 0.08F);
+    stepWhileOnLedge(map, body, movement, pressing(1.0F));
 
-    REQUIRE(body.bounds.topLeft.x > startX);
+    REQUIRE(movement.grounded);
     REQUIRE_NEAR(body.bounds.topLeft.y + body.bounds.size.y, LedgeTop);
 }
 
 TEST_CASE(
-    "A mantle needs a ledge within reach, jump held into the wall and no rise",
-    "[movement][platformer][mantle]")
+    "A hanging actor climbs over with a fresh press toward the ledge",
+    "[movement][platformer][ledge]")
 {
     const TileMap map = tests::TileMapBuilder(ledgeRows());
-    PlatformerMovement movement = makeMantlingMovement();
-    Body body = bodyBesideLedge(8.0F);
-    InputIntentions intentions = pressingRight();
+    PlatformerMovement movement = makeGrabbingMovement();
+    Body body;
+    hangFromLedge(map, body, movement);
 
-    SECTION("The ledge is beyond reach")
+    advanced_platformer::updatePlatformerMovement(map, body, movement, pressing(0.0F), 0.01F);
+    advanced_platformer::updatePlatformerMovement(map, body, movement, pressing(1.0F), 0.01F);
+    advanced_platformer::updatePlatformerMovement(map, body, movement, pressing(1.0F), 0.03F);
+
+    REQUIRE(movement.ledge.has_value());
+    REQUIRE(body.velocity.y < 0.0F);
+
+    stepWhileOnLedge(map, body, movement, pressing(1.0F));
+
+    REQUIRE_FALSE(movement.ledge.has_value());
+    REQUIRE(movement.grounded);
+    REQUIRE_NEAR(body.bounds.topLeft.x, LedgeFace);
+    REQUIRE_NEAR(body.bounds.topLeft.y + body.bounds.size.y, LedgeTop);
+}
+
+TEST_CASE("Jump climbs over a ledge without jumping after", "[movement][platformer][ledge]")
+{
+    const TileMap map = tests::TileMapBuilder(ledgeRows());
+    PlatformerMovement movement = makeGrabbingMovement();
+    Body body;
+    hangFromLedge(map, body, movement);
+    InputIntentions jump = pressing(1.0F);
+    jump.jumpPressed = true;
+    jump.jumpHeld = true;
+
+    advanced_platformer::updatePlatformerMovement(map, body, movement, jump, 0.01F);
+    stepWhileOnLedge(map, body, movement, {});
+    advanced_platformer::updatePlatformerMovement(map, body, movement, {}, 0.01F);
+
+    REQUIRE(movement.grounded);
+    REQUIRE_NEAR(body.bounds.topLeft.y + body.bounds.size.y, LedgeTop);
+}
+
+TEST_CASE("Pressing down or away lets go of a ledge", "[movement][platformer][ledge]")
+{
+    const TileMap map = tests::TileMapBuilder(ledgeRows());
+    PlatformerMovement movement = makeGrabbingMovement();
+    Body body;
+    hangFromLedge(map, body, movement);
+    InputIntentions letGo = pressing(-1.0F);
+    InputIntentions afterwards = pressing(0.0F);
+
+    SECTION("Down, still pressing toward the wall")
     {
-        body = bodyBesideLedge(14.0F);
+        letGo = pressing(1.0F, 1.0F);
+        afterwards = pressing(1.0F, 1.0F);
     }
+    SECTION("Away from the wall")
+    {
+        afterwards = pressing(-1.0F);
+    }
+
+    advanced_platformer::updatePlatformerMovement(map, body, movement, letGo, 0.01F);
+    for (int tick = 0; tick < 10; ++tick)
+    {
+        advanced_platformer::updatePlatformerMovement(map, body, movement, afterwards, 0.01F);
+    }
+
+    REQUIRE_FALSE(movement.ledge.has_value());
+    REQUIRE(body.bounds.topLeft.y > LedgeTop);
+}
+
+TEST_CASE(
+    "A ledge is caught only when falling past it while pressing toward it",
+    "[movement][platformer][ledge]")
+{
+    const TileMap map = tests::TileMapBuilder(ledgeRows());
+    PlatformerMovement movement = makeGrabbingMovement();
+    Body body = fallingBesideLedge(LedgeTop - 2.0F);
+    InputIntentions intentions = pressing(1.0F);
+
     SECTION("The actor is not pressing into the wall")
     {
-        intentions.direction.x = 0.0F;
+        intentions = pressing(0.0F);
     }
-    SECTION("The actor is not holding jump")
+    SECTION("The actor is holding down")
     {
-        intentions.jumpHeld = false;
+        intentions = pressing(1.0F, 1.0F);
     }
-    SECTION("The actor is still rising")
+    SECTION("The actor is rising")
     {
         body.velocity.y = -100.0F;
     }
-    SECTION("Mantling is off")
+    SECTION("The actor is already below the ledge top")
     {
-        movement.config.mantleHeight = 0.0F;
+        body = fallingBesideLedge(LedgeTop + 1.0F);
+    }
+    SECTION("The actor does not grab ledges")
+    {
+        movement.config.grabsLedges = false;
     }
 
     advanced_platformer::updatePlatformerMovement(map, body, movement, intentions, 0.01F);
 
-    REQUIRE_FALSE(movement.mantle.has_value());
+    REQUIRE_FALSE(movement.ledge.has_value());
 }
 
-TEST_CASE("A mantle needs room for the body above the ledge", "[movement][platformer][mantle]")
+TEST_CASE("A ledge with no room to climb onto is not caught", "[movement][platformer][ledge]")
 {
     std::vector<std::string> rows = ledgeRows();
     rows[3][10] = '#';
     const TileMap map = tests::TileMapBuilder(rows);
-    Body body = bodyBesideLedge(8.0F, 20.0F);
-    PlatformerMovement movement = makeMantlingMovement();
+    PlatformerMovement movement = makeGrabbingMovement();
+    Body body;
 
-    advanced_platformer::updatePlatformerMovement(map, body, movement, pressingRight(), 0.01F);
+    hangFromLedge(map, body, movement);
 
-    REQUIRE_FALSE(movement.mantle.has_value());
+    REQUIRE_FALSE(movement.ledge.has_value());
 }
 
 TEST_CASE("Falling speed is limited by terminal velocity", "[movement][platformer]")

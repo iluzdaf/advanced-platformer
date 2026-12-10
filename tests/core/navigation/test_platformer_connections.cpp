@@ -284,8 +284,8 @@ TEST_CASE("A running jump replays through the path follower", "[navigation][plat
 }
 
 TEST_CASE(
-    "A mantle reaches a ledge a jump alone falls short of",
-    "[navigation][platformer][mantle]")
+    "Grabbing a ledge reaches one a jump alone falls short of",
+    "[navigation][platformer][ledge]")
 {
     const advanced_platformer::TileMap map = tests::TileMapBuilder(
         {"...............",
@@ -296,18 +296,19 @@ TEST_CASE(
          ".........######",
          "###############"});
     advanced_platformer::PlatformerMovementConfig config;
-    const PlatformerTraversalProfile withoutMantle{
+    const PlatformerTraversalProfile withoutGrab{
         .size = PlayerBody, .movement = config, .stepSeconds = tests::FixedStepSeconds};
-    config.mantleHeight = 16.0F;
-    const PlatformerTraversalProfile withMantle{
+    config.grabsLedges = true;
+    const PlatformerTraversalProfile withGrab{
         .size = PlayerBody, .movement = config, .stepSeconds = tests::FixedStepSeconds};
 
-    REQUIRE_FALSE(
-        landsBeyond(tests::connectionsFrom(map, {7, 5}, withoutMantle).connections, 9, 2));
-    REQUIRE(landsBeyond(tests::connectionsFrom(map, {7, 5}, withMantle).connections, 9, 2));
+    REQUIRE_FALSE(landsBeyond(tests::connectionsFrom(map, {7, 5}, withoutGrab).connections, 9, 2));
+    REQUIRE(landsBeyond(tests::connectionsFrom(map, {7, 5}, withGrab).connections, 9, 2));
 }
 
-TEST_CASE("A recorded mantle replays through the path follower", "[navigation][platformer][mantle]")
+TEST_CASE(
+    "A recorded ledge climb replays through the path follower",
+    "[navigation][platformer][ledge]")
 {
     const advanced_platformer::TileMap map = tests::TileMapBuilder(
         {"...............",
@@ -318,22 +319,22 @@ TEST_CASE("A recorded mantle replays through the path follower", "[navigation][p
          ".........######",
          "###############"});
     advanced_platformer::PlatformerMovementConfig config;
-    config.mantleHeight = 16.0F;
+    config.grabsLedges = true;
     const PlatformerTraversalProfile profile{
         .size = PlayerBody, .movement = config, .stepSeconds = tests::FixedStepSeconds};
     const std::vector<RouteConnection> connections =
         tests::connectionsFrom(map, {7, 5}, profile).connections;
-    const auto mantle = std::ranges::find_if(
+    const auto climb = std::ranges::find_if(
         connections,
         [](const RouteConnection& connection)
         {
             return connection.step.traversal == Traversal::Jump &&
                    connection.step.destination.cell.y == 2;
         });
-    REQUIRE(mantle != connections.end());
+    REQUIRE(climb != connections.end());
 
     advanced_platformer::PathFollower follower;
-    advanced_platformer::setPath(follower, tests::floorPath({7, 5}, {mantle->step}));
+    advanced_platformer::setPath(follower, tests::floorPath({7, 5}, {climb->step}));
     advanced_platformer::Body body{
         advanced_platformer::boxInCell(tests::TileSize, {7, 5}, PlayerBody), {0.0F, 0.0F}};
     advanced_platformer::PlatformerMovement movement{config, true, 0.0F, 0.0F};
@@ -350,17 +351,17 @@ TEST_CASE("A recorded mantle replays through the path follower", "[navigation][p
     REQUIRE(
         advanced_platformer::cellAtFeet(
             tests::TileSize, advanced_platformer::feetOf(body.bounds)) ==
-        mantle->step.destination.cell);
+        climb->step.destination.cell);
 }
 
 TEST_CASE(
-    "A mantling actor can still drop through a gap one tile wide",
-    "[navigation][platformer][mantle]")
+    "An actor that grabs ledges can still drop through a gap one tile wide",
+    "[navigation][platformer][ledge]")
 {
     const advanced_platformer::TileMap map = tests::TileMapBuilder(
         {"........", "........", "###.####", "........", "........", "########"});
     advanced_platformer::PlatformerMovementConfig config;
-    config.mantleHeight = 16.0F;
+    config.grabsLedges = true;
     const PlatformerTraversalProfile profile{
         .size = PlayerBody, .movement = config, .stepSeconds = tests::FixedStepSeconds};
 

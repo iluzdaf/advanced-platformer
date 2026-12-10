@@ -30,8 +30,9 @@ namespace advanced_platformer
         float maximumFallSpeed = DefaultMaximumFallSpeed;
         float coyoteDuration = 0.1F;
         float jumpBufferDuration = 0.1F;
-        float mantleHeight = 0.0F;
-        float mantleDuration = 0.15F;
+        bool grabsLedges = false;
+        float ledgeHangDuration = 0.2F;
+        float ledgeClimbDuration = 0.15F;
 
         bool operator==(const PlatformerMovementConfig&) const = default;
     };
@@ -40,11 +41,15 @@ namespace advanced_platformer
 
     Facing facingFor(const InputIntentions& intentions, Facing current);
 
-    struct Mantle
+    struct LedgeHold
     {
-        glm::vec2 start{};
+        int side = 0;
+        glm::vec2 hang{};
         glm::vec2 corner{};
         glm::vec2 end{};
+        bool released = false;
+        bool climbing = false;
+        float hung = 0.0F;
         float elapsed = 0.0F;
     };
 
@@ -55,7 +60,7 @@ namespace advanced_platformer
         float coyoteRemaining = 0.0F;
         float jumpBufferRemaining = 0.0F;
         bool blocked = false;
-        std::optional<Mantle> mantle = std::nullopt;
+        std::optional<LedgeHold> ledge = std::nullopt;
     };
 
     CollisionContacts updatePlatformerMovement(
