@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include <glm/vec2.hpp>
+
 #include "advanced_platformer/input/input_state.hpp"
 #include "advanced_platformer/movement/platformer_movement.hpp"
 #include "advanced_platformer/physics/body.hpp"
@@ -25,7 +27,6 @@ namespace
     constexpr int MapHeight = 8;
     constexpr float FloorTop = 112.0F;
 
-    // Open air over one row of floor, wide enough to run and high enough to jump.
     TileMap makeFloorMap()
     {
         std::vector<std::string> rows(MapHeight - 1, std::string(MapWidth, '.'));
@@ -52,6 +53,41 @@ namespace
     Body bodyOnFloor()
     {
         return {{{80.0F, FloorTop - 12.0F}, {12.0F, 12.0F}}, {0.0F, 0.0F}};
+    }
+
+    constexpr float LedgeTop = 80.0F;
+    constexpr float LedgeFace = 160.0F;
+
+    std::vector<std::string> ledgeRows()
+    {
+        std::vector<std::string> rows(5, std::string(MapWidth, '.'));
+        rows.emplace_back("..........##########");
+        rows.emplace_back("..........##########");
+        rows.emplace_back(MapWidth, '#');
+        return rows;
+    }
+
+    Body bodyBesideLedge(float feetBelowLedge, float height = 12.0F)
+    {
+        return {
+            {{LedgeFace - 12.0F, LedgeTop + feetBelowLedge - height}, {12.0F, height}},
+            {0.0F, 0.0F}};
+    }
+
+    PlatformerMovement makeMantlingMovement()
+    {
+        PlatformerMovement movement = makeMovement();
+        movement.config.mantleHeight = 12.0F;
+        movement.config.mantleDuration = 0.15F;
+        return movement;
+    }
+
+    InputIntentions pressingRight()
+    {
+        InputIntentions intentions;
+        intentions.direction.x = 1.0F;
+        intentions.jumpHeld = true;
+        return intentions;
     }
 
 }
@@ -291,6 +327,98 @@ TEST_CASE("Releasing jump early produces a shorter jump", "[movement][platformer
     REQUIRE(releasedBody.bounds.topLeft.y > heldBody.bounds.topLeft.y);
 }
 
+TEST_CASE(
+    "A falling actor holding jump into a wall pulls up onto a ledge within reach",
+    "[movement][platformer][mantle]")
+{
+    const TileMap map = tests::TileMapBuilder(ledgeRows());
+    Body body = bodyBesideLedge(8.0F);
+    PlatformerMovement movement = makeMantlingMovement();
+
+    advanced_platformer::updatePlatformerMovement(map, body, movement, pressingRight(), 0.01F);
+
+    REQUIRE(movement.mantle.has_value());
+    REQUIRE_FALSE(movement.grounded);
+
+    for (int tick = 0; tick < 20 && movement.mantle.has_value(); ++tick)
+    {
+        advanced_platformer::updatePlatformerMovement(map, body, movement, pressingRight(), 0.01F);
+    }
+
+    REQUIRE_FALSE(movement.mantle.has_value());
+    REQUIRE(movement.grounded);
+    REQUIRE_NEAR(body.bounds.topLeft.x, LedgeFace);
+    REQUIRE_NEAR(body.bounds.topLeft.y + body.bounds.size.y, LedgeTop);
+    REQUIRE(body.velocity == glm::vec2{0.0F, 0.0F});
+}
+
+TEST_CASE("A mantle rises first and then moves onto the ledge", "[movement][platformer][mantle]")
+{
+    const TileMap map = tests::TileMapBuilder(ledgeRows());
+    Body body = bodyBesideLedge(8.0F);
+    PlatformerMovement movement = makeMantlingMovement();
+    advanced_platformer::updatePlatformerMovement(map, body, movement, pressingRight(), 0.01F);
+    const float startX = body.bounds.topLeft.x;
+
+    advanced_platformer::updatePlatformerMovement(map, body, movement, pressingRight(), 0.03F);
+
+    REQUIRE_NEAR(body.bounds.topLeft.x, startX);
+    REQUIRE(body.velocity.y < 0.0F);
+
+    advanced_platformer::updatePlatformerMovement(map, body, movement, pressingRight(), 0.08F);
+
+    REQUIRE(body.bounds.topLeft.x > startX);
+    REQUIRE_NEAR(body.bounds.topLeft.y + body.bounds.size.y, LedgeTop);
+}
+
+TEST_CASE(
+    "A mantle needs a ledge within reach, jump held into the wall and no rise",
+    "[movement][platformer][mantle]")
+{
+    const TileMap map = tests::TileMapBuilder(ledgeRows());
+    PlatformerMovement movement = makeMantlingMovement();
+    Body body = bodyBesideLedge(8.0F);
+    InputIntentions intentions = pressingRight();
+
+    SECTION("The ledge is beyond reach")
+    {
+        body = bodyBesideLedge(14.0F);
+    }
+    SECTION("The actor is not pressing into the wall")
+    {
+        intentions.direction.x = 0.0F;
+    }
+    SECTION("The actor is not holding jump")
+    {
+        intentions.jumpHeld = false;
+    }
+    SECTION("The actor is still rising")
+    {
+        body.velocity.y = -100.0F;
+    }
+    SECTION("Mantling is off")
+    {
+        movement.config.mantleHeight = 0.0F;
+    }
+
+    advanced_platformer::updatePlatformerMovement(map, body, movement, intentions, 0.01F);
+
+    REQUIRE_FALSE(movement.mantle.has_value());
+}
+
+TEST_CASE("A mantle needs room for the body above the ledge", "[movement][platformer][mantle]")
+{
+    std::vector<std::string> rows = ledgeRows();
+    rows[3][10] = '#';
+    const TileMap map = tests::TileMapBuilder(rows);
+    Body body = bodyBesideLedge(8.0F, 20.0F);
+    PlatformerMovement movement = makeMantlingMovement();
+
+    advanced_platformer::updatePlatformerMovement(map, body, movement, pressingRight(), 0.01F);
+
+    REQUIRE_FALSE(movement.mantle.has_value());
+}
+
 TEST_CASE("Falling speed is limited by terminal velocity", "[movement][platformer]")
 {
     const TileMap map = makeFloorMap();
@@ -332,7 +460,6 @@ TEST_CASE("Invalid movement configuration and time steps are rejected", "[moveme
     Body body = bodyOnFloor();
     PlatformerMovement movement = makeMovement();
 
-    // A zero step advances nothing and is allowed; a negative one is not.
     REQUIRE_NOTHROW(advanced_platformer::updatePlatformerMovement(map, body, movement, {}, 0.0F));
     REQUIRE_THROWS_AS(
         advanced_platformer::updatePlatformerMovement(map, body, movement, {}, -0.1F),
@@ -353,11 +480,9 @@ TEST_CASE("Facing follows aim first, then movement, then stays put", "[movement]
     intentions.direction.x = -1.0F;
     REQUIRE(advanced_platformer::facingFor(intentions, Facing::Right) == Facing::Left);
 
-    // Aiming the other way overrides where the actor is walking.
     intentions.aimDirection = {1.0F, -1.0F};
     REQUIRE(advanced_platformer::facingFor(intentions, Facing::Left) == Facing::Right);
 
-    // Aiming straight up or down says nothing about left or right.
     intentions.aimDirection = {0.0F, -1.0F};
     REQUIRE(advanced_platformer::facingFor(intentions, Facing::Right) == Facing::Left);
 }

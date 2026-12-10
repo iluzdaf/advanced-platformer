@@ -40,6 +40,7 @@ belong to.
 | Grounded    | Standing on something solid this step.                                                                                                                                          |
 | Coyote time | A short window after walking off a ledge in which a jump still works.                                                                                                           |
 | Jump buffer | A short window in which a jump pressed just before landing still happens on landing.                                                                                            |
+| Mantle      | Pulling up onto a ledge whose top is within `mantleHeight` above the feet, while falling with jump held and pressing into its wall.                                             |
 | Traversal   | A kind of move between two places: walk, fall, jump, climb or fly.                                                                                                              |
 
 ## NPC behaviour
