@@ -854,6 +854,229 @@ TEST_CASE(
 
 namespace
 {
+    using CellSet = std::unordered_set<Cell, advanced_platformer::CellHash>;
+    using PieceCells = std::unordered_map<std::string, CellSet>;
+
+    advanced_platformer::TileMap pieceMap(
+        const RoomPiece& piece,
+        const RoomPieces& catalog,
+        const advanced_platformer::GameCatalogs& catalogs)
+    {
+        return advanced_platformer::composeTileMap(piece.rows, catalog.tileLegend, catalogs.tiles);
+    }
+
+    bool insideRoom(const RoomPieces& catalog, Cell local)
+    {
+        return local.x >= 1 && local.x < catalog.roomSize.width - 1 && local.y >= 1 &&
+               local.y < catalog.roomSize.height - 1;
+    }
+
+    bool placedMirrored(
+        const GeneratedLevel& level,
+        const RoomPieces& catalog,
+        const RoomPiece& piece,
+        Cell origin)
+    {
+        for (int y = 1; y < catalog.roomSize.height - 1; ++y)
+        {
+            for (int x = 1; x < catalog.roomSize.width - 1; ++x)
+            {
+                if (level.mapRows[static_cast<std::size_t>(origin.y + y)]
+                                 [static_cast<std::size_t>(origin.x + x)] !=
+                    piece.rows[static_cast<std::size_t>(y)][static_cast<std::size_t>(x)])
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    void recordReachedLedges(
+        const GeneratedLevel& level,
+        const RoomPieces& catalog,
+        const Locations& reached,
+        PieceCells& ledges)
+    {
+        for (const RouteLocation& location : reached)
+        {
+            for (const advanced_platformer::GeneratedRoom& room : level.rooms)
+            {
+                Cell local{location.cell.x - room.origin.x, location.cell.y - room.origin.y};
+                if (!insideRoom(catalog, local))
+                {
+                    continue;
+                }
+                const auto piece = std::ranges::find(catalog.pieces, room.piece, &RoomPiece::name);
+                if (piece != catalog.pieces.end() &&
+                    placedMirrored(level, catalog, *piece, room.origin))
+                {
+                    local.x = catalog.roomSize.width - 1 - local.x;
+                }
+                ledges[room.piece].insert(local);
+            }
+        }
+    }
+
+    void collectReachedLedges(
+        const GeneratedLevel& level,
+        const RoomPieces& catalog,
+        const advanced_platformer::GameCatalogs& catalogs,
+        PieceCells& ledges)
+    {
+        const advanced_platformer::TileMap map =
+            advanced_platformer::composeTileMap(level.mapRows, level.tileLegend, catalogs.tiles);
+        advanced_platformer::TileMap broken = map;
+        for (int y = 0; y < map.height(); ++y)
+        {
+            for (int x = 0; x < map.width(); ++x)
+            {
+                broken.breakTile({x, y});
+            }
+        }
+        for (const advanced_platformer::TileMap* each :
+             std::array<const advanced_platformer::TileMap*, 2>{&map, &broken})
+        {
+            const PlayerMoves moves = playerMoves(*each, catalogs);
+            recordReachedLedges(
+                level, catalog, reachableFrom(moves.forward, {{level.playerSpawn}}), ledges);
+        }
+    }
+
+    CellSet perchesOf(const RoomPiece& piece, const advanced_platformer::TileMap& map)
+    {
+        CellSet perches;
+        for (const advanced_platformer::ActorPlacement& actor : piece.actors)
+        {
+            for (const int step : {-1, 1})
+            {
+                for (Cell cell = actor.spawn; standable(map, cell); cell.x += step)
+                {
+                    perches.insert(cell);
+                }
+            }
+        }
+        return perches;
+    }
+
+    std::vector<std::string> ledgesNoOneReaches(
+        const RoomPieces& shipped,
+        const PieceCells& reached,
+        const advanced_platformer::GameCatalogs& catalogs)
+    {
+        std::vector<std::string> stray;
+        for (const RoomPiece& piece : shipped.pieces)
+        {
+            const advanced_platformer::TileMap map = pieceMap(piece, shipped, catalogs);
+            const auto found = reached.find(piece.name);
+            const CellSet perches = perchesOf(piece, map);
+            for (int y = 1; y < shipped.roomSize.height - 1; ++y)
+            {
+                for (int x = 1; x < shipped.roomSize.width - 1; ++x)
+                {
+                    const Cell cell{x, y};
+                    if (standable(map, cell) && !map.hurtsAt(cell) && !perches.contains(cell) &&
+                        (found == reached.end() || !found->second.contains(cell)))
+                    {
+                        stray.push_back(
+                            piece.name + " cell " + std::to_string(x) + "," + std::to_string(y));
+                    }
+                }
+            }
+        }
+        return stray;
+    }
+}
+
+TEST_CASE(
+    "Every ledge in a shipped room piece is one the player can reach",
+    "[app][content][generation]")
+{
+    const advanced_platformer::GameCatalogs catalogs =
+        advanced_platformer::loadGameCatalogs("assets/catalogs");
+    const RoomPieces shipped = shippedPieces();
+    std::vector<Route> routes = doorPairRoutes(shipped);
+    std::ranges::move(startRoutes(shipped), std::back_inserter(routes));
+    std::ranges::move(exitRoutes(shipped), std::back_inserter(routes));
+    for (ReturnRoute& returning : startReturnRoutes(shipped))
+    {
+        routes.push_back(std::move(returning.route));
+    }
+    PieceCells reached;
+    for (const Route& route : routes)
+    {
+        const std::optional<GeneratedLevel> level = generateRoute(route);
+        if (level.has_value())
+        {
+            collectReachedLedges(*level, route.catalog, catalogs, reached);
+        }
+    }
+    const std::vector<std::string> stray = ledgesNoOneReaches(shipped, reached, catalogs);
+    for (const std::string& ledge : stray)
+    {
+        UNSCOPED_INFO("no route reaches " << ledge);
+    }
+    CHECK(stray.empty());
+}
+
+namespace
+{
+    CellSet heldCells(const RoomPiece& piece)
+    {
+        CellSet held;
+        for (const advanced_platformer::ActorPlacement& actor : piece.actors)
+        {
+            held.insert(actor.spawn);
+        }
+        for (const advanced_platformer::PickupPlacement& pickup : piece.pickups)
+        {
+            held.insert(pickup.spawn);
+        }
+        return held;
+    }
+
+    std::vector<std::string> ledgesUnderLowCeilings(
+        const RoomPieces& shipped,
+        const advanced_platformer::GameCatalogs& catalogs)
+    {
+        std::vector<std::string> low;
+        for (const RoomPiece& piece : shipped.pieces)
+        {
+            const advanced_platformer::TileMap map = pieceMap(piece, shipped, catalogs);
+            const CellSet held = heldCells(piece);
+            for (int y = 1; y < shipped.roomSize.height - 1; ++y)
+            {
+                for (int x = 1; x < shipped.roomSize.width - 1; ++x)
+                {
+                    if (!map.blocksMovement({x, y}) && map.blocksMovement({x, y + 1}) &&
+                        map.blocksMovement({x, y - 1}) && !held.contains({x, y}))
+                    {
+                        low.push_back(
+                            piece.name + " cell " + std::to_string(x) + "," + std::to_string(y));
+                    }
+                }
+            }
+        }
+        return low;
+    }
+}
+
+TEST_CASE(
+    "Every ledge in a shipped room piece has room for the player to stand",
+    "[app][content][generation]")
+{
+    const advanced_platformer::GameCatalogs catalogs =
+        advanced_platformer::loadGameCatalogs("assets/catalogs");
+    const std::vector<std::string> low = ledgesUnderLowCeilings(shippedPieces(), catalogs);
+    for (const std::string& ledge : low)
+    {
+        UNSCOPED_INFO("no room to stand at " << ledge);
+    }
+    CHECK(low.empty());
+}
+
+namespace
+{
     advanced_platformer::Actor placedNpc(
         const advanced_platformer::TileMap& map,
         const advanced_platformer::ActorPlacement& placement,
