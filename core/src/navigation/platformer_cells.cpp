@@ -26,27 +26,6 @@ namespace advanced_platformer
         }
     }
 
-    bool bodyFits(const TileMap& map, const Aabb& bounds)
-    {
-        if (bounds.topLeft.x < 0.0F || rightOf(bounds) > map.pixelWidth() ||
-            bottomOf(bounds) > map.pixelHeight())
-        {
-            return false;
-        }
-        const CellRange cells = cellsCovered(map.tileSize(), bounds);
-        for (int row = cells.first.y; row <= cells.last.y; ++row)
-        {
-            for (int column = cells.first.x; column <= cells.last.x; ++column)
-            {
-                if (map.blocksMovement({column, row}))
-                {
-                    return false;
-                }
-            }
-        }
-        return !touchDamageOverlapping(map, bounds).has_value();
-    }
-
     bool canStandAt(const TileMap& map, Cell cell, glm::vec2 bodySize)
     {
         return canOccupy(map, {cell, ClimbSurface::None}, bodySize);

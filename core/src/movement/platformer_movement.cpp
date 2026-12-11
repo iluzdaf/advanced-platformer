@@ -4,6 +4,7 @@
 #include <optional>
 #include <stdexcept>
 
+#include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
 
@@ -185,42 +186,12 @@ namespace advanced_platformer
 
     namespace
     {
-        bool fitsAt(const TileMap& map, const Aabb& bounds)
-        {
-            if (bounds.topLeft.x < 0.0F || rightOf(bounds) > map.pixelWidth() ||
-                bounds.topLeft.y < 0.0F || bottomOf(bounds) > map.pixelHeight())
-            {
-                return false;
-            }
-            const CellRange cells = cellsCovered(map.tileSize(), bounds);
-            for (int row = cells.first.y; row <= cells.last.y; ++row)
-            {
-                for (int column = cells.first.x; column <= cells.last.x; ++column)
-                {
-                    if (map.blocksMovement({column, row}))
-                    {
-                        return false;
-                    }
-                }
-            }
-            return true;
-        }
-
         Aabb spanning(const Aabb& first, const Aabb& second)
         {
             const glm::vec2 topLeft = glm::min(first.topLeft, second.topLeft);
             const glm::vec2 bottomRight =
                 glm::max(first.topLeft + first.size, second.topLeft + second.size);
             return {topLeft, bottomRight - topLeft};
-        }
-
-        int sideOf(float direction)
-        {
-            if (direction < 0.0F)
-            {
-                return -1;
-            }
-            return direction > 0.0F ? 1 : 0;
         }
 
         std::optional<float> ledgeTopPassed(
@@ -250,7 +221,7 @@ namespace advanced_platformer
             const CollisionContacts& contacts,
             float previousTop)
         {
-            const int side = sideOf(intentions.direction.x);
+            const int side = static_cast<int>(glm::sign(intentions.direction.x));
             const bool pressingIntoWall =
                 (side < 0 && contacts.left) || (side > 0 && contacts.right);
             if (!movement.config.grabsLedges || movement.grounded || body.velocity.y < 0.0F ||
@@ -268,8 +239,8 @@ namespace advanced_platformer
             const Aabb corner{{hang.topLeft.x, *top - size.y}, size};
             const Aabb end{
                 {hang.topLeft.x + static_cast<float>(side) * size.x, *top - size.y}, size};
-            if (!fitsAt(map, hang) || !fitsAt(map, spanning(corner, hang)) ||
-                !fitsAt(map, spanning(corner, end)))
+            if (!bodyFits(map, hang) || !bodyFits(map, spanning(corner, hang)) ||
+                !bodyFits(map, spanning(corner, end)))
             {
                 return;
             }
@@ -285,7 +256,7 @@ namespace advanced_platformer
             const InputIntentions& intentions,
             float deltaTime)
         {
-            const int pressing = sideOf(intentions.direction.x);
+            const int pressing = static_cast<int>(glm::sign(intentions.direction.x));
             if (intentions.direction.y > 0.0F || pressing == -ledge.side)
             {
                 movement.ledge.reset();
