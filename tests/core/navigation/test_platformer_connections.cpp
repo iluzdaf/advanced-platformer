@@ -283,6 +283,101 @@ TEST_CASE("A running jump replays through the path follower", "[navigation][plat
         jump->step.destination.cell);
 }
 
+TEST_CASE(
+    "Grabbing a ledge reaches one a jump alone falls short of",
+    "[navigation][platformer][ledge]")
+{
+    const advanced_platformer::TileMap map = tests::TileMapBuilder(
+        {"...............",
+         "...............",
+         "...............",
+         ".........######",
+         ".........######",
+         ".........######",
+         "###############"});
+    advanced_platformer::PlatformerMovementConfig config;
+    const PlatformerTraversalProfile withoutGrab{
+        .size = PlayerBody, .movement = config, .stepSeconds = tests::FixedStepSeconds};
+    config.grabsLedges = true;
+    const PlatformerTraversalProfile withGrab{
+        .size = PlayerBody, .movement = config, .stepSeconds = tests::FixedStepSeconds};
+
+    REQUIRE_FALSE(landsBeyond(tests::connectionsFrom(map, {7, 5}, withoutGrab).connections, 9, 2));
+    REQUIRE(landsBeyond(tests::connectionsFrom(map, {7, 5}, withGrab).connections, 9, 2));
+}
+
+TEST_CASE(
+    "A recorded ledge climb replays through the path follower",
+    "[navigation][platformer][ledge]")
+{
+    const advanced_platformer::TileMap map = tests::TileMapBuilder(
+        {"...............",
+         "...............",
+         "...............",
+         ".........######",
+         ".........######",
+         ".........######",
+         "###############"});
+    advanced_platformer::PlatformerMovementConfig config;
+    config.grabsLedges = true;
+    const PlatformerTraversalProfile profile{
+        .size = PlayerBody, .movement = config, .stepSeconds = tests::FixedStepSeconds};
+    const std::vector<RouteConnection> connections =
+        tests::connectionsFrom(map, {7, 5}, profile).connections;
+    const auto climb = std::ranges::find_if(
+        connections,
+        [](const RouteConnection& connection)
+        {
+            return connection.step.traversal == Traversal::Jump &&
+                   connection.step.destination.cell.y == 2;
+        });
+    REQUIRE(climb != connections.end());
+
+    advanced_platformer::PathFollower follower;
+    advanced_platformer::setPath(follower, tests::floorPath({7, 5}, {climb->step}));
+    advanced_platformer::Body body{
+        advanced_platformer::boxInCell(tests::TileSize, {7, 5}, PlayerBody), {0.0F, 0.0F}};
+    advanced_platformer::PlatformerMovement movement{config, true, 0.0F, 0.0F};
+    for (int tick = 0; tick < 240 && !advanced_platformer::pathComplete(follower); ++tick)
+    {
+        const advanced_platformer::InputIntentions intentions =
+            advanced_platformer::followPlatformerPath(
+                body, movement, follower, tests::FixedStepSeconds);
+        advanced_platformer::updatePlatformerMovement(
+            map, body, movement, intentions, tests::FixedStepSeconds);
+    }
+
+    REQUIRE(advanced_platformer::pathComplete(follower));
+    REQUIRE(
+        advanced_platformer::cellAtFeet(
+            tests::TileSize, advanced_platformer::feetOf(body.bounds)) ==
+        climb->step.destination.cell);
+}
+
+TEST_CASE(
+    "An actor that grabs ledges can still drop through a gap one tile wide",
+    "[navigation][platformer][ledge]")
+{
+    const advanced_platformer::TileMap map = tests::TileMapBuilder(
+        {"........", "........", "###.####", "........", "........", "########"});
+    advanced_platformer::PlatformerMovementConfig config;
+    config.grabsLedges = true;
+    const PlatformerTraversalProfile profile{
+        .size = PlayerBody, .movement = config, .stepSeconds = tests::FixedStepSeconds};
+
+    const std::vector<RouteConnection> connections =
+        tests::connectionsFrom(map, {2, 1}, profile).connections;
+
+    REQUIRE(
+        std::ranges::any_of(
+            connections,
+            [](const RouteConnection& connection)
+            {
+                return connection.step.traversal == Traversal::Fall &&
+                       connection.step.destination.cell.y == 4;
+            }));
+}
+
 TEST_CASE("Failed airborne attempts still count their simulated ticks", "[navigation][platformer]")
 {
     const advanced_platformer::TileMap map = tests::TileMapBuilder({"##.##", "#####"});

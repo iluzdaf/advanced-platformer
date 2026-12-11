@@ -26,4 +26,5 @@ namespace advanced_platformer
     CollisionContacts touchingClimbableSurfaces(const TileMap& map, const Aabb& bounds);
 
     std::optional<TouchDamage> touchDamageOverlapping(const TileMap& map, const Aabb& bounds);
+    bool bodyFits(const TileMap& map, const Aabb& bounds);
 }

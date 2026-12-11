@@ -7,6 +7,7 @@
 #include "advanced_platformer/movement/surface_climb.hpp"
 #include "advanced_platformer/navigation/route.hpp"
 #include "advanced_platformer/navigation/platformer_cells.hpp"
+#include "advanced_platformer/physics/collision.hpp"
 #include "advanced_platformer/world/tile_map.hpp"
 #include "support/tile_map_builder.hpp"
 #include "support/tile_size.hpp"

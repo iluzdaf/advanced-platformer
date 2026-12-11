@@ -47,6 +47,7 @@ namespace advanced_platformer
         constexpr float ClimbArrivalDistance = 0.02F;
         constexpr float FloorArrivalDistance = 1.0F;
         constexpr float SettledSpeed = 0.02F;
+        constexpr float LedgeTakeoffTolerance = 1.0F;
 
         void recordSimulationInput(
             InputProgram& program,
@@ -110,27 +111,40 @@ namespace advanced_platformer
                    (direction > 0.0F && rightOf(bounds) >= map.pixelWidth() - EdgeTolerance);
         }
 
+        enum class LedgeChoice
+        {
+            ClimbOver,
+            DropDown
+        };
+
         struct TraversalAttempt
         {
             Traversal traversal;
             int direction;
             int jumpHoldTicks = 0;
             float runUpDistance = 0.0F;
+            LedgeChoice ledge = LedgeChoice::ClimbOver;
         };
 
         InputIntentions makeTraversalIntentions(
-            Traversal traversal,
-            float direction,
+            const TraversalAttempt& attempt,
             int tick,
-            int jumpHoldTicks,
+            bool grabbedLedge,
             bool hasLanded)
         {
             InputIntentions intentions;
-            intentions.direction.x = hasLanded ? 0.0F : direction;
-            if (traversal == Traversal::Jump && !hasLanded)
+            intentions.direction.x = hasLanded ? 0.0F : static_cast<float>(attempt.direction);
+            if (attempt.traversal == Traversal::Jump && !hasLanded)
             {
                 intentions.jumpPressed = tick == 0;
-                intentions.jumpHeld = tick < jumpHoldTicks;
+                intentions.jumpHeld = tick < attempt.jumpHoldTicks;
+            }
+            if (grabbedLedge && !hasLanded)
+            {
+                if (attempt.ledge == LedgeChoice::DropDown)
+                {
+                    intentions.direction.y = 1.0F;
+                }
             }
             return intentions;
         }
@@ -155,15 +169,18 @@ namespace advanced_platformer
             int simulatedTicks = 0;
             InputProgram inputs;
             CellRange footprint;
+            bool grabbedLedge = false;
         };
 
         AirborneSimulationResult simulateAirborneTraversal(
             const TileMap& map,
             Cell start,
             const PlatformerTraversalProfile& profile,
-            const TraversalAttempt& attempt)
+            const TraversalAttempt& attempt,
+            float takeoffOffset)
         {
             Body body{boxInCell(map.tileSize(), start, profile.size), {0.0F, 0.0F}};
+            body.bounds.topLeft.x += takeoffOffset;
             PlatformerMovement movement{profile.movement, true, 0.0F, 0.0F};
             AirborneSimulationResult result{
                 std::nullopt, 0, {}, cellsCovered(map.tileSize(), body.bounds)};
@@ -197,9 +214,10 @@ namespace advanced_platformer
                 }
 
                 const InputIntentions intentions = makeTraversalIntentions(
-                    attempt.traversal, direction, tick, attempt.jumpHoldTicks, landing.has_value());
+                    attempt, tick, result.grabbedLedge, landing.has_value());
                 recordSimulationInput(result.inputs, intentions, profile.stepSeconds);
                 updatePlatformerMovement(map, body, movement, intentions, profile.stepSeconds);
+                result.grabbedLedge = result.grabbedLedge || movement.ledge.has_value();
                 includeCellsAroundBounds(result.footprint, map.tileSize(), body.bounds);
                 ++result.simulatedTicks;
                 if (touchDamageOverlapping(map, body.bounds).has_value())
@@ -353,28 +371,50 @@ namespace advanced_platformer
             return result;
         }
 
-        BuiltPlatformerConnections buildAirborneConnection(
+        struct AirborneChoice
+        {
+            BuiltPlatformerConnections built;
+            bool grabbedLedge = false;
+        };
+
+        AirborneChoice buildAirborneChoice(
             const TileMap& map,
             Cell start,
             const PlatformerTraversalProfile& profile,
             const TraversalAttempt& attempt)
         {
             AirborneSimulationResult simulated =
-                simulateAirborneTraversal(map, start, profile, attempt);
-            BuiltPlatformerConnections result{
-                {}, simulated.footprint, {}, simulated.simulatedTicks};
+                simulateAirborneTraversal(map, start, profile, attempt, 0.0F);
+            AirborneChoice choice{
+                {{}, simulated.footprint, {}, simulated.simulatedTicks}, simulated.grabbedLedge};
+            BuiltPlatformerConnections& result = choice.built;
             if (simulated.landingCell.has_value() && attempt.runUpDistance > 0.0F)
             {
                 TraversalAttempt later = attempt;
                 later.runUpDistance += RunningJumpMarginTiles * static_cast<float>(map.tileSize());
                 const AirborneSimulationResult laterJump =
-                    simulateAirborneTraversal(map, start, profile, later);
+                    simulateAirborneTraversal(map, start, profile, later, 0.0F);
                 result.footprint = unionOf(result.footprint, laterJump.footprint);
                 result.simulatedTicks += laterJump.simulatedTicks;
                 if (!laterJump.landingCell.has_value() ||
                     laterJump.landingCell->y != simulated.landingCell->y)
                 {
-                    return result;
+                    return choice;
+                }
+            }
+            if (simulated.landingCell.has_value() && simulated.grabbedLedge)
+            {
+                for (const float offset : {-LedgeTakeoffTolerance, LedgeTakeoffTolerance})
+                {
+                    const AirborneSimulationResult nudged =
+                        simulateAirborneTraversal(map, start, profile, attempt, offset);
+                    result.footprint = unionOf(result.footprint, nudged.footprint);
+                    result.simulatedTicks += nudged.simulatedTicks;
+                    if (!nudged.landingCell.has_value() ||
+                        nudged.landingCell->y != simulated.landingCell->y)
+                    {
+                        return choice;
+                    }
                 }
             }
             if (simulated.landingCell.has_value())
@@ -385,7 +425,31 @@ namespace advanced_platformer
                       std::move(simulated.inputs)},
                      simulated.simulatedTicks});
             }
-            return result;
+            return choice;
+        }
+
+        BuiltPlatformerConnections buildAirborneConnection(
+            const TileMap& map,
+            Cell start,
+            const PlatformerTraversalProfile& profile,
+            const TraversalAttempt& attempt)
+        {
+            AirborneChoice climbOver = buildAirborneChoice(map, start, profile, attempt);
+            if (!climbOver.grabbedLedge)
+            {
+                return std::move(climbOver.built);
+            }
+            TraversalAttempt dropDown = attempt;
+            dropDown.ledge = LedgeChoice::DropDown;
+            AirborneChoice dropped = buildAirborneChoice(map, start, profile, dropDown);
+            BuiltPlatformerConnections combined = std::move(climbOver.built);
+            combined.footprint = unionOf(combined.footprint, dropped.built.footprint);
+            combined.simulatedTicks += dropped.built.simulatedTicks;
+            for (RouteConnection& connection : dropped.built.connections)
+            {
+                combined.connections.push_back(std::move(connection));
+            }
+            return combined;
         }
 
         bool climbArrived(

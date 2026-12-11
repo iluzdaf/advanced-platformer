@@ -16,7 +16,6 @@
 #include "advanced_platformer/navigation/actor_navigation.hpp"
 #include "advanced_platformer/navigation/navigation_fill.hpp"
 #include "advanced_platformer/navigation/navigation_path.hpp"
-#include "advanced_platformer/navigation/platformer_cells.hpp"
 #include "advanced_platformer/navigation/platformer_connection_cache.hpp"
 #include "advanced_platformer/npc/npc.hpp"
 #include "advanced_platformer/physics/collision.hpp"
