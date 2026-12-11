@@ -249,7 +249,7 @@ TEST_CASE("Pounce facts follow the phase and the visible target's distance", "[n
     REQUIRE(facts.primaryActive == (phase == advanced_platformer::PouncePhase::Airborne));
 }
 
-TEST_CASE("Heard landings, heard shots and blocked walking are facts", "[npc][facts]")
+TEST_CASE("Heard landings, heard shots, recent hits and blocked walking are facts", "[npc][facts]")
 {
     const advanced_platformer::TileMap map =
         tests::TileMapBuilder({"............", "............", "############"});
@@ -257,12 +257,15 @@ TEST_CASE("Heard landings, heard shots and blocked walking are facts", "[npc][fa
     const auto npcId = addWalkingNpc(world);
     REQUIRE_FALSE(factsOf(map, world, npcId).heardLanding);
     REQUIRE_FALSE(factsOf(map, world, npcId).heardShot);
+    REQUIRE_FALSE(factsOf(map, world, npcId).recentlyHit);
     REQUIRE_FALSE(factsOf(map, world, npcId).movementBlocked);
 
     tests::component<advanced_platformer::NpcPerception>(world, npcId).heardLanding = true;
     tests::component<advanced_platformer::NpcPerception>(world, npcId).heardShot = true;
+    tests::component<advanced_platformer::NpcPerception>(world, npcId).recentlyHit = true;
     tests::component<advanced_platformer::PlatformerMovement>(actor(world, npcId)).blocked = true;
     REQUIRE(factsOf(map, world, npcId).heardLanding);
     REQUIRE(factsOf(map, world, npcId).heardShot);
+    REQUIRE(factsOf(map, world, npcId).recentlyHit);
     REQUIRE(factsOf(map, world, npcId).movementBlocked);
 }

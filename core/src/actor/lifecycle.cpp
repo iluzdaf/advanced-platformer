@@ -44,6 +44,7 @@ namespace advanced_platformer
 
             actor->health->current = std::max(0, actor->health->current - request.amount);
             actor->lastDamageTimeSeconds = world.simulationTimeSeconds();
+            actor->lastDamageSource = request.source;
             if (request.knockback.has_value())
             {
                 actor->body.velocity = *request.knockback;

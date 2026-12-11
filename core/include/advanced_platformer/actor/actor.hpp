@@ -48,6 +48,7 @@ namespace advanced_platformer
         LifeState life = LifeState::Alive;
         float deathTimeRemaining = 0.0F;
         std::optional<double> lastDamageTimeSeconds;
+        std::optional<ActorId> lastDamageSource;
 
         std::optional<Sprite> sprite;
         std::optional<Animator> animator;

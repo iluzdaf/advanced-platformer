@@ -255,6 +255,14 @@
           "from": "sleep",
           "to": "charge",
           "when": {
+            "recentlyHit": true,
+            "targetWithinNoticeDistance": true
+          }
+        },
+        {
+          "from": "sleep",
+          "to": "charge",
+          "when": {
             "heardShot": true,
             "targetOnSameSurface": true,
             "targetWithinNoticeDistance": true

@@ -264,6 +264,66 @@ TEST_CASE(
     REQUIRE(tests::component<advanced_platformer::NpcBrain>(world, npcId).target == playerId);
 }
 
+TEST_CASE(
+    "A hit reveals a living attacker beyond notice distance and through walls",
+    "[npc][senses][hit]")
+{
+    const advanced_platformer::TileMap map =
+        tests::TileMapBuilder({"............", "......#.....", "............"});
+    advanced_platformer::World world;
+    const auto playerId = tests::addPlayer(world, makePlayer({168.0F, 32.0F}));
+    const auto npcId = world.addActor(makeNpc({24.0F, 32.0F}));
+    actor(world, npcId).lastDamageTimeSeconds = 0.0;
+    actor(world, npcId).lastDamageSource = playerId;
+
+    advanced_platformer::updateNpcSenses(map, world, 0.1F);
+
+    REQUIRE(tests::component<advanced_platformer::NpcPerception>(world, npcId).recentlyHit);
+    REQUIRE_FALSE(tests::component<advanced_platformer::NpcPerception>(world, npcId).targetVisible);
+    const auto& brain = tests::component<advanced_platformer::NpcBrain>(world, npcId);
+    REQUIRE(brain.target == playerId);
+    REQUIRE(brain.lastKnownTargetFeet == glm::vec2{168.0F, 32.0F});
+}
+
+TEST_CASE("A hit is felt for 2 seconds", "[npc][senses][hit]")
+{
+    const advanced_platformer::TileMap map = tests::TileMapBuilder({"............"});
+    advanced_platformer::World world;
+    const auto playerId = tests::addPlayer(world, makePlayer({168.0F, 16.0F}));
+    const auto npcId = world.addActor(makeNpc({24.0F, 16.0F}));
+    actor(world, npcId).lastDamageTimeSeconds = 0.0;
+    actor(world, npcId).lastDamageSource = playerId;
+
+    world.advanceSimulationTime(1.9F);
+    advanced_platformer::updateNpcSenses(map, world, 0.1F);
+    REQUIRE(tests::component<advanced_platformer::NpcPerception>(world, npcId).recentlyHit);
+
+    world.advanceSimulationTime(0.1F);
+    advanced_platformer::updateNpcSenses(map, world, 0.1F);
+    REQUIRE_FALSE(tests::component<advanced_platformer::NpcPerception>(world, npcId).recentlyHit);
+}
+
+TEST_CASE("A hit with no living opponent behind it reveals no one", "[npc][senses][hit]")
+{
+    const advanced_platformer::TileMap map = tests::TileMapBuilder({"............"});
+    advanced_platformer::World world;
+    const auto allyId = world.addActor(makeNpc({168.0F, 16.0F}));
+    const auto npcId = world.addActor(makeNpc({24.0F, 16.0F}));
+    actor(world, npcId).lastDamageTimeSeconds = 0.0;
+    SECTION("Without a source")
+    {
+    }
+    SECTION("From an ally")
+    {
+        actor(world, npcId).lastDamageSource = allyId;
+    }
+
+    advanced_platformer::updateNpcSenses(map, world, 0.1F);
+
+    REQUIRE(tests::component<advanced_platformer::NpcPerception>(world, npcId).recentlyHit);
+    REQUIRE_FALSE(tests::component<advanced_platformer::NpcBrain>(world, npcId).target.has_value());
+}
+
 TEST_CASE("Sight-blocking cover hides whoever stands in it", "[npc][senses]")
 {
     const advanced_platformer::TileMap map =

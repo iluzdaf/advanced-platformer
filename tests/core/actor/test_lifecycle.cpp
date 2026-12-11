@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -44,18 +45,23 @@ TEST_CASE("Damage is deferred until lifecycle requests are applied", "[actor][li
     REQUIRE(requests.empty());
 }
 
-TEST_CASE("Applied damage records the current simulation time", "[actor][lifecycle]")
+TEST_CASE("Applied damage records the current simulation time and its source", "[actor][lifecycle]")
 {
     advanced_platformer::World world;
     world.advanceSimulationTime(2.0F);
     const advanced_platformer::ActorId id = world.addActor(makeActor());
+    const advanced_platformer::ActorId attacker = world.addActor(makeActor());
     advanced_platformer::WorldRequests requests;
-    requests.damage(id, 1);
+    requests.damage(id, 1, std::nullopt, attacker);
 
     advanced_platformer::updateLifeState(world, requests, 0.02F);
 
-    advanced_platformer::Actor& damaged = tests::actor(world, id);
-    REQUIRE(damaged.lastDamageTimeSeconds == 2.0F);
+    REQUIRE(tests::actor(world, id).lastDamageTimeSeconds == 2.0F);
+    REQUIRE(tests::actor(world, id).lastDamageSource == attacker);
+
+    requests.damage(id, 1);
+    advanced_platformer::updateLifeState(world, requests, 0.02F);
+    REQUIRE_FALSE(tests::actor(world, id).lastDamageSource.has_value());
 }
 
 TEST_CASE("Damage with knockback sets the target's velocity, even when fatal", "[actor][lifecycle]")

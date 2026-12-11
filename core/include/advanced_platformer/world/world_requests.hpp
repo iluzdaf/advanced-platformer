@@ -16,7 +16,11 @@ namespace advanced_platformer
     class WorldRequests
     {
     public:
-        void damage(ActorId target, int amount, std::optional<glm::vec2> knockback = std::nullopt);
+        void damage(
+            ActorId target,
+            int amount,
+            std::optional<glm::vec2> knockback = std::nullopt,
+            std::optional<ActorId> source = std::nullopt);
         void remove(ActorId target);
         void spawnProjectile(Projectile projectile);
         void removeProjectile(std::size_t index);
@@ -33,6 +37,7 @@ namespace advanced_platformer
             ActorId target;
             int amount = 0;
             std::optional<glm::vec2> knockback;
+            std::optional<ActorId> source;
         };
 
         struct UseItemRequest
