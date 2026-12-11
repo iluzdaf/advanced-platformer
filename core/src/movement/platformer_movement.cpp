@@ -186,14 +186,6 @@ namespace advanced_platformer
 
     namespace
     {
-        Aabb spanning(const Aabb& first, const Aabb& second)
-        {
-            const glm::vec2 topLeft = glm::min(first.topLeft, second.topLeft);
-            const glm::vec2 bottomRight =
-                glm::max(first.topLeft + first.size, second.topLeft + second.size);
-            return {topLeft, bottomRight - topLeft};
-        }
-
         std::optional<float> ledgeTopPassed(
             const TileMap& map,
             const Aabb& bounds,
@@ -239,8 +231,8 @@ namespace advanced_platformer
             const Aabb corner{{hang.topLeft.x, *top - size.y}, size};
             const Aabb end{
                 {hang.topLeft.x + static_cast<float>(side) * size.x, *top - size.y}, size};
-            if (!bodyFits(map, hang) || !bodyFits(map, spanning(corner, hang)) ||
-                !bodyFits(map, spanning(corner, end)))
+            if (!bodyFits(map, hang) || !bodyFits(map, unionOf(corner, hang)) ||
+                !bodyFits(map, unionOf(corner, end)))
             {
                 return;
             }

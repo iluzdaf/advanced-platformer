@@ -92,6 +92,19 @@ TEST_CASE("An AABB contains points inside it and on its near edges", "[math][aab
     REQUIRE_FALSE(advanced_platformer::contains(box, {9.0F, 23.0F}));
 }
 
+TEST_CASE("The union of two AABBs is the smallest box around both", "[math][aabb]")
+{
+    const Aabb first{{10.0F, 20.0F}, {4.0F, 6.0F}};
+    const Aabb second{{12.0F, 8.0F}, {10.0F, 2.0F}};
+
+    const Aabb both = advanced_platformer::unionOf(first, second);
+
+    REQUIRE(both.topLeft == glm::vec2{10.0F, 8.0F});
+    REQUIRE(both.size == glm::vec2{12.0F, 18.0F});
+    REQUIRE(advanced_platformer::unionOf(second, first).topLeft == both.topLeft);
+    REQUIRE(advanced_platformer::unionOf(second, first).size == both.size);
+}
+
 TEST_CASE("Cells compare by both coordinates", "[math][coordinates]")
 {
     using advanced_platformer::Cell;
@@ -135,7 +148,6 @@ TEST_CASE("A box covers the cells inside its edges, not the ones it only touches
 {
     using advanced_platformer::Cell;
 
-    // Every edge on a boundary: exactly the one cell.
     const auto onBoundaries =
         advanced_platformer::cellsCovered(16, {{16.0F, 16.0F}, {16.0F, 16.0F}});
     REQUIRE(onBoundaries.first == Cell{1, 1});
@@ -145,7 +157,6 @@ TEST_CASE("A box covers the cells inside its edges, not the ones it only touches
     REQUIRE(straddling.first == Cell{0, 0});
     REQUIRE(straddling.last == Cell{1, 1});
 
-    // A 12 by 20 body standing in a cell reaches into the cell above, and no further sideways.
     const auto standing = advanced_platformer::cellsCovered(
         16, advanced_platformer::boxInCell(16, {1, 1}, {12.0F, 20.0F}));
     REQUIRE(standing.first == Cell{1, 0});

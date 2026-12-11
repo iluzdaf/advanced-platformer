@@ -1,5 +1,6 @@
 #include "advanced_platformer/math/aabb.hpp"
 
+#include <glm/common.hpp>
 #include <glm/vec2.hpp>
 
 #include "advanced_platformer/math/coordinates.hpp"
@@ -62,6 +63,14 @@ namespace advanced_platformer
     {
         return first.topLeft.x < rightOf(second) && rightOf(first) > second.topLeft.x &&
                first.topLeft.y < bottomOf(second) && bottomOf(first) > second.topLeft.y;
+    }
+
+    Aabb unionOf(const Aabb& first, const Aabb& second)
+    {
+        const glm::vec2 topLeft = glm::min(first.topLeft, second.topLeft);
+        const glm::vec2 bottomRight =
+            glm::max(first.topLeft + first.size, second.topLeft + second.size);
+        return {topLeft, bottomRight - topLeft};
     }
 
     bool contains(const Aabb& box, glm::vec2 point)
