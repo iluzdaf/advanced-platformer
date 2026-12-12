@@ -129,7 +129,6 @@ TEST_CASE("World simulation lets an NPC hear a shot on the next update", "[world
                                          .running(tests::pursuerMachine());
     const advanced_platformer::ActorId npcId = world.addActor(npc);
 
-    // Senses run before attacks, so the update that fires is not yet heard.
     advanced_platformer::updateWorldSimulation(map, world, tests::FixedStepSeconds, scripts);
     REQUIRE(world.projectiles().size() == 1);
     advanced_platformer::Actor& storedNpc = tests::actor(world, npcId);
@@ -141,6 +140,56 @@ TEST_CASE("World simulation lets an NPC hear a shot on the next update", "[world
 
     REQUIRE(tests::component<advanced_platformer::NpcBrain>(world, npcId).target == playerId);
     REQUIRE_FALSE(tests::component<advanced_platformer::NpcPerception>(world, npcId).targetVisible);
+    REQUIRE(
+        advanced_platformer::activeNpcMachineState(
+            tests::component<advanced_platformer::NpcMachine>(world, npcId))
+            .name == "chase");
+}
+
+TEST_CASE(
+    "World simulation turns a shot NPC on a shooter beyond its notice distance",
+    "[world][simulation]")
+{
+    advanced_platformer::TileMap map =
+        tests::TileMapBuilder({"............", "............", "############"});
+    advanced_platformer::World world;
+    advanced_platformer::LuaNpcScripts scripts;
+    tests::loadPursuerScript(scripts);
+
+    advanced_platformer::Actor player = tests::ActorBuilder::sized({12.0F, 12.0F})
+                                            .atFeet({150.0F, 32.0F})
+                                            .platforming()
+                                            .withHealth(3, 3)
+                                            .onTeam(advanced_platformer::Team::Player)
+                                            .withPrimary(advanced_platformer::RangedWeapon{});
+    player.intentions.aimDirection = {-1.0F, 0.0F};
+    player.intentions.primaryAttackPressed = true;
+    const advanced_platformer::ActorId playerId = tests::addPlayer(world, player);
+
+    advanced_platformer::Actor npc = tests::ActorBuilder::sized({12.0F, 12.0F})
+                                         .atFeet({22.0F, 32.0F})
+                                         .flying(60.0F)
+                                         .withHealth(3, 3)
+                                         .onTeam(advanced_platformer::Team::Enemy)
+                                         .thinking({16.0F, 1.0F})
+                                         .running(tests::pursuerMachine());
+    const advanced_platformer::ActorId npcId = world.addActor(npc);
+
+    advanced_platformer::updateWorldSimulation(map, world, tests::FixedStepSeconds, scripts);
+    tests::actor(world, playerId).intentions.primaryAttackPressed = false;
+    for (int step = 0;
+         step < 120 && tests::component<advanced_platformer::Health>(world, npcId).current == 3;
+         ++step)
+    {
+        REQUIRE_FALSE(tests::component<advanced_platformer::NpcBrain>(world, npcId).target);
+        advanced_platformer::updateWorldSimulation(map, world, tests::FixedStepSeconds, scripts);
+    }
+    REQUIRE(tests::component<advanced_platformer::Health>(world, npcId).current == 2);
+
+    advanced_platformer::updateWorldSimulation(map, world, tests::FixedStepSeconds, scripts);
+
+    REQUIRE(tests::component<advanced_platformer::NpcPerception>(world, npcId).recentlyHit);
+    REQUIRE(tests::component<advanced_platformer::NpcBrain>(world, npcId).target == playerId);
     REQUIRE(
         advanced_platformer::activeNpcMachineState(
             tests::component<advanced_platformer::NpcMachine>(world, npcId))

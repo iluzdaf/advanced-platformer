@@ -53,11 +53,15 @@ namespace
 TEST_CASE("A projectile damages the earliest opposing actor and disappears", "[combat][projectile]")
 {
     advanced_platformer::World world;
+    const advanced_platformer::ActorId shooter =
+        world.addActor(makeActor({0.0F, 20.0F}, advanced_platformer::Team::Player));
     const advanced_platformer::ActorId nearTarget =
         world.addActor(makeActor({30.0F, 0.0F}, advanced_platformer::Team::Enemy));
     const advanced_platformer::ActorId farTarget =
         world.addActor(makeActor({45.0F, 0.0F}, advanced_platformer::Team::Enemy));
-    world.addProjectile(makeProjectile());
+    advanced_platformer::Projectile projectile = makeProjectile();
+    projectile.owner = shooter;
+    world.addProjectile(projectile);
     advanced_platformer::WorldRequests requests;
 
     advanced_platformer::TileMap map = emptyMap();
@@ -69,6 +73,7 @@ TEST_CASE("A projectile damages the earliest opposing actor and disappears", "[c
     advanced_platformer::updateLifeState(world, requests, 0.0F);
     advanced_platformer::applyWorldRequests(world, requests);
     REQUIRE(tests::component<advanced_platformer::Health>(world, nearTarget).current == 2);
+    REQUIRE(tests::actor(world, nearTarget).lastDamageSource == shooter);
     REQUIRE(tests::component<advanced_platformer::Health>(world, farTarget).current == 3);
     REQUIRE(world.projectiles().empty());
     REQUIRE(world.projectileBursts().size() == 1);

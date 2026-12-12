@@ -19,7 +19,11 @@
 
 namespace advanced_platformer
 {
-    void WorldRequests::damage(ActorId target, int amount, std::optional<glm::vec2> knockback)
+    void WorldRequests::damage(
+        ActorId target,
+        int amount,
+        std::optional<glm::vec2> knockback,
+        std::optional<ActorId> source)
     {
         if (!isValid(target) || amount <= 0)
         {
@@ -29,7 +33,7 @@ namespace advanced_platformer
         {
             throw std::invalid_argument("A knockback must be finite");
         }
-        damageRequests.push_back({target, amount, knockback});
+        damageRequests.push_back({target, amount, knockback, source});
     }
 
     void WorldRequests::remove(ActorId target)

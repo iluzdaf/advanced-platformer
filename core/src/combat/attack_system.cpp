@@ -225,7 +225,10 @@ namespace advanced_platformer
                         continue;
                     }
                     requests.damage(
-                        target.id, contact.damage, knockbackFrom(actor, contact.knockback, target));
+                        target.id,
+                        contact.damage,
+                        knockbackFrom(actor, contact.knockback, target),
+                        actor.id);
                     contact.actorsHit.push_back(target.id);
                 }
             }
@@ -300,7 +303,7 @@ namespace advanced_platformer
                     continue;
                 }
 
-                requests.damage(target.id, bite.damage);
+                requests.damage(target.id, bite.damage, std::nullopt, actor.id);
                 bite.actorsHit.push_back(target.id);
             }
         }
@@ -343,7 +346,8 @@ namespace advanced_platformer
                 requests.damage(
                     target.id,
                     pounce.config.damage,
-                    knockbackFrom(actor, pounce.config.knockback, target));
+                    knockbackFrom(actor, pounce.config.knockback, target),
+                    actor.id);
                 pounce.actorsHit.push_back(target.id);
             }
         }

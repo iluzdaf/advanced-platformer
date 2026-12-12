@@ -41,6 +41,7 @@ TEST_CASE("Contact damage hits an opponent once per activation, not allies", "[c
     advanced_platformer::updateLifeState(world, requests, 0.0F);
     advanced_platformer::applyWorldRequests(world, requests);
     REQUIRE(tests::component<advanced_platformer::Health>(world, targetId).current == 2);
+    REQUIRE(tests::actor(world, targetId).lastDamageSource == chargerId);
     REQUIRE(tests::component<advanced_platformer::Health>(world, allyId).current == 3);
     advanced_platformer::updateAttacks(world, requests, 0.1F);
     advanced_platformer::updateLifeState(world, requests, 0.0F);

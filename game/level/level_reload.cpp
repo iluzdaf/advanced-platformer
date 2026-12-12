@@ -134,6 +134,7 @@ namespace advanced_platformer
             rebuilt.life = live.life;
             rebuilt.deathTimeRemaining = live.deathTimeRemaining;
             rebuilt.lastDamageTimeSeconds = live.lastDamageTimeSeconds;
+            rebuilt.lastDamageSource = live.lastDamageSource;
             rebuilt.screenVisibility = live.screenVisibility;
 
             if (rebuilt.platformerMovement.has_value() && live.platformerMovement.has_value())

@@ -109,8 +109,8 @@ reload, [GLOSSARY.md](GLOSSARY.md) for the words the code uses, and
 - Combat visits both attack slots of every actor each step, pressing each with its own
   intention; facts are gathered per slot the same way, so scripts and machines never name a
   kind.
-- `updateLifeState` alone applies damage. It stamps the hit on the world clock, sets a
-  knockback's velocity, and owns death timers and the player's defeat.
+- `updateLifeState` alone applies damage. It stamps the hit and its source on the world
+  clock, sets a knockback's velocity, and owns death timers and the player's defeat.
 - For inventory clicks, `drawInterface` returns a slot request; the application passes
   it to `Game::useInventoryItem`, which applies that request alone.
 - Each phase measures itself into the optional `FrameProfile`. Parent phases exclude
@@ -289,7 +289,7 @@ team, and life state, plus optional components.
 | Part                | What it holds or does                                                                                   |
 | ------------------- | ------------------------------------------------------------------------------------------------------- |
 | `NpcSenses`         | Notice distance, standoff distance, memory duration, and search duration                                |
-| `NpcPerception`     | `targetVisible`, `heardLanding`, and `heardShot`, replaced each sensing update                          |
+| `NpcPerception`     | `targetVisible`, `heardLanding`, `heardShot`, and `recentlyHit`, replaced each sensing update           |
 | `NpcBrain`          | The remembered target's ID, last known feet, memory remaining, and its `RoomDiscovery`                  |
 | `NpcFacts`          | A snapshot gathered each update from perception, memory, movement, and attacks                          |
 | `NpcMachine`        | The machine from `machines.json`: active state, its elapsed time, and how long each transition has held |
@@ -302,8 +302,12 @@ team, and life state, plus optional components.
   next sensing update offers the batch to every NPC, then discards it. Shots are heard
   through walls; a landing needs a grounded observer on the same ground run. Both use
   notice distance.
-- Fresh sight wins over a heard position; otherwise the last eligible noise refreshes
-  memory. Without either, memory counts down and the target is forgotten.
+- Damage records its source on the victim beside the hit stamp. For 2 s after a hit an NPC
+  has `recentlyHit`, and remembers a living opponent that hit it at its current feet, at
+  any distance and through walls.
+- Fresh sight wins over a hit, and a hit over a heard position; otherwise the last eligible
+  noise refreshes memory. Without any of them, memory counts down and the target is
+  forgotten.
 - Firing stamps `lastFiredTimeSeconds`. Cover fading reads its age against
   `ShotRevealSeconds`; combat keeps no reveal countdown.
 - Sensing records observations only. Decisions belong to the machine and its activities.

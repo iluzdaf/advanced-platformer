@@ -301,7 +301,7 @@ fires.
 
 | Fact                           | True when                                                          | Notes                                                                               |
 | ------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `targetKnown`                  | The NPC remembers a living target.                                 | Sight or a heard noise refreshes it; it lasts `targetMemoryDuration`.               |
+| `targetKnown`                  | The NPC remembers a living target.                                 | Sight, a hit or a heard noise refreshes it; it lasts `targetMemoryDuration`.        |
 | `targetVisible`                | The NPC sees the target.                                           | Within `noticeDistance` with clear line of sight.                                   |
 | `targetInPrimaryRange`         | The visible target is where the primary attack can hit it.         | Bite: in its hitbox. Ranged: visible. Contact: overlapping. Pounce: within `range`. |
 | `primaryReady`                 | The primary attack can start now.                                  | Contact is always ready.                                                            |
@@ -312,6 +312,7 @@ fires.
 | `targetWithinStandoffDistance` | The remembered target is nearer than `standoffDistance`.           | Measured to its last known feet.                                                    |
 | `heardLanding`                 | The NPC heard an opponent land on its ground run.                  | For one update.                                                                     |
 | `heardShot`                    | The NPC heard an opponent shoot from its ground run.               | For one update.                                                                     |
+| `recentlyHit`                  | The NPC took damage in the last 2 s.                               | A living opponent that hit it is remembered as its target meanwhile.                |
 | `targetOnSameSurface`          | The NPC can reach its grounded target without leaving its surface. | A climber may use walls and ceilings. Ignores distance and sight.                   |
 | `targetWithinNoticeDistance`   | The remembered target is within `noticeDistance`.                  | Ignores ground and sight.                                                           |
 | `movementBlocked`              | The NPC hit a wall, or its ledge guard stopped it.                 | From the last movement update.                                                      |

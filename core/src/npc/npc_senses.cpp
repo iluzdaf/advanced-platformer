@@ -27,6 +27,8 @@ namespace advanced_platformer
 {
     namespace
     {
+        constexpr float RecentHitSeconds = 2.0F;
+
         struct SensingNpc
         {
             Actor& actor;
@@ -137,6 +139,28 @@ namespace advanced_platformer
                 }
             }
             return nearest;
+        }
+
+        bool feelHits(const World& world, SensingNpc& npc)
+        {
+            const std::optional<float> sinceDamage =
+                world.secondsSince(npc.actor.lastDamageTimeSeconds);
+            if (!sinceDamage.has_value() || *sinceDamage >= RecentHitSeconds)
+            {
+                return false;
+            }
+            npc.perception.recentlyHit = true;
+            if (!npc.actor.lastDamageSource.has_value())
+            {
+                return false;
+            }
+            const Actor* attacker = world.findActor(*npc.actor.lastDamageSource);
+            if (!livingOpponent(npc.actor, attacker))
+            {
+                return false;
+            }
+            rememberTarget(npc.brain, *attacker, npc.senses);
+            return true;
         }
 
         bool observeOpponents(const TileMap& map, const World& world, SensingNpc& npc)
@@ -283,12 +307,14 @@ namespace advanced_platformer
             SensingNpc npc{actor, brain, perception, *actor.senses};
             bool heardNoise = false;
             bool sawTarget = false;
+            bool feltHit = false;
             if (actor.life == LifeState::Alive)
             {
                 heardNoise = hearNoises(map, world, npc, noises);
+                feltHit = feelHits(world, npc);
                 sawTarget = observeOpponents(map, world, npc);
             }
-            if (!heardNoise && !sawTarget)
+            if (!heardNoise && !feltHit && !sawTarget)
             {
                 decayTargetMemory(world, brain, deltaTime);
             }

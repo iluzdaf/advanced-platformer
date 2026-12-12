@@ -248,6 +248,7 @@ namespace advanced_platformer
         facts["targetWithinStandoffDistance"] = snapshot.facts.targetWithinStandoffDistance;
         facts["heardLanding"] = snapshot.facts.heardLanding;
         facts["heardShot"] = snapshot.facts.heardShot;
+        facts["recentlyHit"] = snapshot.facts.recentlyHit;
         facts["targetOnSameSurface"] = snapshot.facts.targetOnSameSurface;
         facts["targetWithinNoticeDistance"] = snapshot.facts.targetWithinNoticeDistance;
         facts["movementBlocked"] = snapshot.facts.movementBlocked;
