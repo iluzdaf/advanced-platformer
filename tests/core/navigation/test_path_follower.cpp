@@ -246,3 +246,57 @@ TEST_CASE(
     REQUIRE_FALSE(follower.path.has_value());
     REQUIRE(movement.grounded);
 }
+
+TEST_CASE(
+    "A platformer path follower drops a path whose jump takes off from another row",
+    "[navigation][follower]")
+{
+    const advanced_platformer::TileMap map =
+        tests::TileMapBuilder({"..........", "....##....", "..........", "##########"});
+    const glm::vec2 bodySize{12.0F, 12.0F};
+    const advanced_platformer::PlatformerMovementConfig config;
+    const std::vector<advanced_platformer::RouteConnection> connections =
+        tests::connectionsFrom(
+            map,
+            {2, 2},
+            advanced_platformer::PlatformerTraversalProfile{
+                .size = bodySize, .movement = config, .stepSeconds = tests::FixedStepSeconds})
+            .connections;
+    const advanced_platformer::RouteConnection& jump =
+        tests::connectionWith(connections, advanced_platformer::Traversal::Jump);
+
+    advanced_platformer::PathFollower follower;
+    advanced_platformer::setPath(follower, tests::floorPath({3, 1}, {jump.step}));
+    const advanced_platformer::Body body{
+        advanced_platformer::boxInCell(tests::TileSize, {2, 2}, bodySize), {0.0F, 0.0F}};
+    const advanced_platformer::PlatformerMovement movement{config, true, 0.0F, 0.0F};
+
+    const advanced_platformer::InputIntentions intentions =
+        advanced_platformer::followPlatformerPath(
+            body, movement, follower, tests::FixedStepSeconds);
+
+    REQUIRE_FALSE(follower.path.has_value());
+    REQUIRE(intentions.direction.x == 0.0F);
+    REQUIRE_FALSE(intentions.jumpPressed);
+}
+
+TEST_CASE(
+    "A platformer path follower drops a path whose walk is on another row",
+    "[navigation][follower]")
+{
+    const glm::vec2 bodySize{12.0F, 12.0F};
+    const advanced_platformer::PlatformerMovementConfig config;
+    advanced_platformer::PathFollower follower;
+    advanced_platformer::setPath(
+        follower, tests::floorPath({1, 1}, {{{{3, 1}}, advanced_platformer::Traversal::Walk, {}}}));
+    const advanced_platformer::Body body{
+        advanced_platformer::boxInCell(tests::TileSize, {2, 2}, bodySize), {0.0F, 0.0F}};
+    const advanced_platformer::PlatformerMovement movement{config, true, 0.0F, 0.0F};
+
+    const advanced_platformer::InputIntentions intentions =
+        advanced_platformer::followPlatformerPath(
+            body, movement, follower, tests::FixedStepSeconds);
+
+    REQUIRE_FALSE(follower.path.has_value());
+    REQUIRE(intentions.direction.x == 0.0F);
+}
