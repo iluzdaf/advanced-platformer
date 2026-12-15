@@ -79,7 +79,9 @@ namespace advanced_platformer
             }
 
             const float target = direction * movement.config.maximumSpeed;
+            const bool turning = movement.grounded && body.velocity.x * direction < 0.0F;
             const float acceleration = direction == 0.0F   ? movement.config.groundDeceleration
+                                       : turning           ? movement.config.groundTurnAcceleration
                                        : movement.grounded ? movement.config.groundAcceleration
                                                            : movement.config.airAcceleration;
             body.velocity.x = moveTowards(body.velocity.x, target, acceleration * deltaTime);
@@ -159,6 +161,7 @@ namespace advanced_platformer
                                    !isFiniteNonNegative(config.groundAcceleration) ||
                                    !isFiniteNonNegative(config.airAcceleration) ||
                                    !isFiniteNonNegative(config.groundDeceleration) ||
+                                   !isFiniteNonNegative(config.groundTurnAcceleration) ||
                                    !isFiniteNonNegative(config.jumpSpeed) ||
                                    !isFiniteNonNegative(config.gravity) ||
                                    !isFiniteNonNegative(config.jumpReleaseGravity) ||

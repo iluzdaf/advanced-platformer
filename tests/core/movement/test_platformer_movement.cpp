@@ -41,6 +41,7 @@ namespace
         movement.config.groundAcceleration = 200.0F;
         movement.config.airAcceleration = 100.0F;
         movement.config.groundDeceleration = 50.0F;
+        movement.config.groundTurnAcceleration = 400.0F;
         movement.config.jumpSpeed = 200.0F;
         movement.config.gravity = 100.0F;
         movement.config.jumpReleaseGravity = 300.0F;
@@ -137,6 +138,31 @@ TEST_CASE("Ground movement accelerates and decelerates", "[movement][platformer]
     advanced_platformer::updatePlatformerMovement(map, body, movement, intentions, 0.1F);
 
     REQUIRE_NEAR(body.velocity.x, 15.0F);
+}
+
+TEST_CASE(
+    "Pressing against the motion on the ground uses the turn acceleration",
+    "[movement][platformer]")
+{
+    const TileMap map = makeFloorMap();
+    Body body = bodyOnFloor();
+    body.velocity.x = 60.0F;
+    PlatformerMovement movement = makeMovement();
+    movement.grounded = true;
+
+    InputIntentions intentions;
+    intentions.direction.x = -1.0F;
+    advanced_platformer::updatePlatformerMovement(map, body, movement, intentions, 0.1F);
+
+    REQUIRE_NEAR(body.velocity.x, 20.0F);
+
+    advanced_platformer::updatePlatformerMovement(map, body, movement, intentions, 0.1F);
+
+    REQUIRE_NEAR(body.velocity.x, -20.0F);
+
+    advanced_platformer::updatePlatformerMovement(map, body, movement, intentions, 0.1F);
+
+    REQUIRE_NEAR(body.velocity.x, -40.0F);
 }
 
 TEST_CASE("Ledge avoidance cannot skip a gap in either direction", "[movement][platformer]")
