@@ -761,6 +761,12 @@ replacement and gameplay control remain later integration work.
 | `piece`         | The piece of the room the player stands in                                                                            |
 | `cell`          | The cell the player's feet are in, as `[x, y]`                                                                        |
 
+- `npcStates` counts, for each NPC kind and each state of its machine, the visits during
+  which that NPC came within the bot's notice distance: `visits`, the `seconds` spent in
+  them, and `reach`, the farthest each visit took the NPC from where it entered the state,
+  in cells, added up. Dividing by `visits` says how long a move lasts and how far it goes,
+  so a change to an NPC can be checked for a size a player would see.
+
 ## Error handling and validation
 
 | Boundary                           | What it checks                                                                 |
