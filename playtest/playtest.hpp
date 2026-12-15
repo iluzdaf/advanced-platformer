@@ -37,6 +37,13 @@ namespace advanced_platformer
         float above = 0.0F;
     };
 
+    struct Interaction
+    {
+        std::string kind;
+        std::string actor;
+        std::string by;
+    };
+
     struct PacingSample
     {
         float seconds = 0.0F;
@@ -47,6 +54,7 @@ namespace advanced_platformer
         std::vector<NpcNearby> npcs;
         std::vector<NpcNotice> noticed;
         std::vector<std::string> collected;
+        std::vector<Interaction> interactions;
         std::string piece;
         Cell cell;
     };
@@ -75,6 +83,7 @@ namespace advanced_platformer
         std::vector<std::string> map;
         std::vector<PacingSample> pacing;
         std::map<std::string, std::map<std::string, NpcStateVisits>> npcStates;
+        std::map<std::string, int> interactions;
     };
 
     GameContent playtestContent(GameContent content, const std::filesystem::path& botDirectory);

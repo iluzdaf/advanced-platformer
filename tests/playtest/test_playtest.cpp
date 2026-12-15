@@ -215,6 +215,33 @@ TEST_CASE("A playtest counts each NPC state visited near the bot, with its time 
     CHECK(seconds <= Catch::Approx(level.seconds));
 }
 
+TEST_CASE("A playtest records a hazard that hurts the bot as an interaction")
+{
+    advanced_platformer::Game game = tests::fixtureGame(
+        advanced_platformer::playtestContent(
+            tests::fixtureContent("tests/fixtures/rooms/spikes/pieces.json"),
+            "tests/fixtures/left_walking_bot"));
+
+    const std::vector<advanced_platformer::LevelPlaytest> results =
+        advanced_platformer::playtestRun(game, 1, 5.0F, tests::FixedStepSeconds);
+
+    REQUIRE(results.size() == 1);
+    const advanced_platformer::LevelPlaytest& level = results.front();
+    REQUIRE(level.interactions.contains("hazardHit"));
+    int listed = 0;
+    for (const advanced_platformer::PacingSample& sample : level.pacing)
+    {
+        for (const advanced_platformer::Interaction& interaction : sample.interactions)
+        {
+            ++listed;
+            CHECK(interaction.kind == "hazardHit");
+            CHECK(interaction.actor == "player");
+            CHECK(interaction.by == "hazard");
+        }
+    }
+    CHECK(listed == level.interactions.at("hazardHit"));
+}
+
 TEST_CASE("A playtest moves on to the next level after a timeout")
 {
     advanced_platformer::Game game = tests::fixtureGame(
@@ -323,9 +350,11 @@ TEST_CASE("A level playtest is written as one JSON line")
               .npcs = {{.npc = "rat", .state = "chase", .right = -1.5F, .above = 2.0F}},
               .noticed = {{.npc = "rat", .cells = 2.5F}},
               .collected = {"Health potion"},
+              .interactions = {{.kind = "hitIntoHazard", .actor = "player", .by = "hazard"}},
               .piece = "den",
               .cell = {5, 6}}},
-        .npcStates = {{"rat", {{"chase", {.visits = 2, .seconds = 1.5F, .reach = 3.0F}}}}}};
+        .npcStates = {{"rat", {{"chase", {.visits = 2, .seconds = 1.5F, .reach = 3.0F}}}}},
+        .interactions = {{"hitIntoHazard", 1}}};
 
     const std::string text = advanced_platformer::formatLevelPlaytest(level);
 
@@ -339,9 +368,11 @@ TEST_CASE("A level playtest is written as one JSON line")
         text.find(
             R"("pacing":[{"seconds":0.5,"health":3,"damage":1,"npcsNear":2,"npcsTargeting":1,)"
             R"("npcs":[{"npc":"rat","state":"chase","right":-1.5,"above":2}],)"
-            R"("noticed":[{"npc":"rat","cells":2.5}],"collected":["Health potion"],"piece":"den",)"
+            R"("noticed":[{"npc":"rat","cells":2.5}],"collected":["Health potion"],)"
+            R"("interactions":[{"kind":"hitIntoHazard","actor":"player","by":"hazard"}],"piece":"den",)"
             R"("cell":[5,6]}])") != std::string::npos);
     CHECK(
         text.find(R"("npcStates":{"rat":{"chase":{"visits":2,"seconds":1.5,"reach":3}}})") !=
         std::string::npos);
+    CHECK(text.find(R"("interactions":{"hitIntoHazard":1})") != std::string::npos);
 }
