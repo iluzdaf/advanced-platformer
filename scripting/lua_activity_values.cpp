@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <glm/vec2.hpp>
 
@@ -139,128 +140,315 @@ namespace advanced_platformer
             }
             return "unknown";
         }
+
+        template <typename Value> int arraySize(const Value& values)
+        {
+            return static_cast<int>(values.size());
+        }
+
+        struct HeldSnapshot
+        {
+            NpcActivitySnapshot snapshot;
+        };
+
+        const char HeldSnapshotKey = 0;
+        const char HeldSnapshotType = 0;
+        const char SnapshotViewType = 0;
+
+        sol::object optionalField(const sol::state_view& lua, const std::optional<glm::vec2>& value)
+        {
+            return value.has_value() ? sol::make_object(lua, *value) : sol::lua_nil;
+        }
+
+        sol::object optionalField(
+            const sol::state_view& lua,
+            const std::optional<std::string>& value)
+        {
+            return value.has_value() ? sol::make_object(lua, *value) : sol::lua_nil;
+        }
+
+        sol::table factsTable(sol::state_view lua, const NpcFacts& known)
+        {
+            constexpr int FixedFacts = 18;
+            sol::table facts = lua.create_table(0, FixedFacts + arraySize(known.scripted));
+            facts.raw_set(
+                "targetKnown",
+                known.targetKnown,
+                "targetVisible",
+                known.targetVisible,
+                "targetInPrimaryRange",
+                known.targetInPrimaryRange,
+                "primaryReady",
+                known.primaryReady,
+                "primaryActive",
+                known.primaryActive,
+                "targetInSecondaryRange",
+                known.targetInSecondaryRange,
+                "secondaryReady",
+                known.secondaryReady,
+                "secondaryActive",
+                known.secondaryActive,
+                "targetWithinStandoffDistance",
+                known.targetWithinStandoffDistance);
+            facts.raw_set(
+                "heardLanding",
+                known.heardLanding,
+                "heardShot",
+                known.heardShot,
+                "recentlyHit",
+                known.recentlyHit,
+                "targetOnSameSurface",
+                known.targetOnSameSurface,
+                "targetWithinNoticeDistance",
+                known.targetWithinNoticeDistance,
+                "movementBlocked",
+                known.movementBlocked,
+                "hasPatrol",
+                known.hasPatrol,
+                "searches",
+                known.searches,
+                "searchTimeUp",
+                known.searchTimeUp);
+            for (const auto& [name, holds] : known.scripted)
+            {
+                facts.raw_set(name, holds);
+            }
+            return facts;
+        }
+
+        sol::table pickupsTable(sol::state_view lua, const std::vector<NpcPickupSnapshot>& seen)
+        {
+            sol::table pickups = lua.create_table(arraySize(seen), 0);
+            int index = 0;
+            for (const NpcPickupSnapshot& pickup : seen)
+            {
+                sol::table entry = lua.create_table(0, 4);
+                entry.raw_set(
+                    "feet", pickup.feet, "item", pickup.item, "quantity", pickup.quantity);
+                if (pickup.breakableBelow.has_value())
+                {
+                    entry.raw_set("breakableBelow", *pickup.breakableBelow);
+                }
+                pickups.raw_set(++index, entry);
+            }
+            return pickups;
+        }
+
+        template <typename Value>
+        sol::table listTable(sol::state_view lua, const std::vector<Value>& values)
+        {
+            sol::table list = lua.create_table(arraySize(values), 0);
+            int index = 0;
+            for (const Value& value : values)
+            {
+                list.raw_set(++index, value);
+            }
+            return list;
+        }
+
+        sol::table shotsTable(sol::state_view lua, const std::vector<NpcShotSnapshot>& seen)
+        {
+            sol::table shots = lua.create_table(arraySize(seen), 0);
+            int index = 0;
+            for (const NpcShotSnapshot& shot : seen)
+            {
+                sol::table entry = lua.create_table(0, 2);
+                entry.raw_set("center", shot.center, "velocity", shot.velocity);
+                shots.raw_set(++index, entry);
+            }
+            return shots;
+        }
+
+        sol::object snapshotField(
+            sol::state_view lua,
+            const NpcActivitySnapshot& snapshot,
+            std::string_view key)
+        {
+            if (key == "feet")
+            {
+                return sol::make_object(lua, snapshot.feet);
+            }
+            if (key == "center")
+            {
+                return sol::make_object(lua, snapshot.center);
+            }
+            if (key == "health")
+            {
+                if (!snapshot.health.has_value())
+                {
+                    return sol::lua_nil;
+                }
+                sol::table health = lua.create_table(0, 2);
+                health.raw_set(
+                    "current", snapshot.health->current, "maximum", snapshot.health->maximum);
+                return health;
+            }
+            if (key == "carried")
+            {
+                sol::table carried = lua.create_table(0, arraySize(snapshot.carried));
+                for (const auto& [item, quantity] : snapshot.carried)
+                {
+                    carried.raw_set(item, quantity);
+                }
+                return carried;
+            }
+            if (key == "equipped")
+            {
+                return optionalField(lua, snapshot.equipped);
+            }
+            if (key == "targetFeet")
+            {
+                return optionalField(lua, snapshot.targetFeet);
+            }
+            if (key == "lastKnownTargetFeet")
+            {
+                return sol::make_object(lua, snapshot.lastKnownTargetFeet);
+            }
+            if (key == "targetCenter")
+            {
+                return optionalField(lua, snapshot.targetCenter);
+            }
+            if (key == "targetKind")
+            {
+                return optionalField(lua, snapshot.targetKind);
+            }
+            if (key == "patrol")
+            {
+                if (!snapshot.patrol.has_value())
+                {
+                    return sol::lua_nil;
+                }
+                sol::table patrol = lua.create_table(0, 3);
+                patrol.raw_set(
+                    "firstFeet",
+                    snapshot.patrol->firstFeet,
+                    "secondFeet",
+                    snapshot.patrol->secondFeet,
+                    "headingToSecond",
+                    snapshot.patrol->headingToSecond);
+                return patrol;
+            }
+            if (key == "footing")
+            {
+                if (!snapshot.footing.has_value())
+                {
+                    return sol::lua_nil;
+                }
+                sol::table footing = lua.create_table(0, 2);
+                footing.raw_set("left", snapshot.footing->left, "right", snapshot.footing->right);
+                return footing;
+            }
+            if (key == "stateElapsed")
+            {
+                return sol::make_object(lua, snapshot.facts.stateElapsed);
+            }
+            if (key == "routeStatus")
+            {
+                return snapshot.routeStatus.has_value()
+                           ? sol::make_object(lua, routeStatusName(*snapshot.routeStatus))
+                           : sol::lua_nil;
+            }
+            if (key == "routeComplete")
+            {
+                return sol::make_object(lua, snapshot.routeComplete);
+            }
+            if (key == "exitFeet")
+            {
+                return optionalField(lua, snapshot.exitFeet);
+            }
+            if (key == "pickups")
+            {
+                return pickupsTable(lua, snapshot.pickups);
+            }
+            if (key == "unexploredDoors")
+            {
+                return listTable(lua, snapshot.unexploredDoors);
+            }
+            if (key == "roomsToUnexploredDoors")
+            {
+                return listTable(lua, snapshot.roomsToUnexploredDoors);
+            }
+            if (key == "shots")
+            {
+                return shotsTable(lua, snapshot.shots);
+            }
+            if (key == "ceilingAbove")
+            {
+                return optionalField(lua, snapshot.ceilingAbove);
+            }
+            if (key == "facts")
+            {
+                return factsTable(lua, snapshot.facts);
+            }
+            return sol::lua_nil;
+        }
+
+        int readSnapshotField(lua_State* state)
+        {
+            if (lua_type(state, 2) != LUA_TSTRING)
+            {
+                lua_pushnil(state);
+                return 1;
+            }
+            lua_rawgetp(state, 1, &HeldSnapshotKey);
+            const auto* held = static_cast<const HeldSnapshot*>(lua_touserdata(state, -1));
+            lua_pop(state, 1);
+            if (held == nullptr)
+            {
+                lua_pushnil(state);
+                return 1;
+            }
+            std::size_t length = 0;
+            const char* text = lua_tolstring(state, 2, &length);
+            const sol::object value = snapshotField(
+                sol::state_view(state), held->snapshot, std::string_view(text, length));
+            value.push(state);
+            if (!lua_isnil(state, -1))
+            {
+                lua_pushvalue(state, 2);
+                lua_pushvalue(state, -2);
+                lua_rawset(state, 1);
+            }
+            return 1;
+        }
+
+        int releaseHeldSnapshot(lua_State* state)
+        {
+            static_cast<HeldSnapshot*>(lua_touserdata(state, 1))->~HeldSnapshot();
+            return 0;
+        }
+
+        void pushMetatable(
+            lua_State* state,
+            const char* key,
+            lua_CFunction function,
+            const char* event)
+        {
+            if (lua_rawgetp(state, LUA_REGISTRYINDEX, key) == LUA_TTABLE)
+            {
+                return;
+            }
+            lua_pop(state, 1);
+            lua_createtable(state, 0, 1);
+            lua_pushcfunction(state, function);
+            lua_setfield(state, -2, event);
+            lua_pushvalue(state, -1);
+            lua_rawsetp(state, LUA_REGISTRYINDEX, key);
+        }
     }
 
     sol::table luaSnapshot(sol::state& lua, const NpcActivitySnapshot& snapshot)
     {
-        sol::table result = lua.create_table();
-        const auto optionalVector = [&lua](const std::optional<glm::vec2>& value)
-        {
-            return value.has_value() ? sol::make_object(lua, luaVector(lua, *value))
-                                     : sol::make_object(lua, sol::lua_nil);
-        };
-        result["feet"] = luaVector(lua, snapshot.feet);
-        result["center"] = luaVector(lua, snapshot.center);
-        if (snapshot.health.has_value())
-        {
-            result["health"] = lua.create_table_with(
-                "current", snapshot.health->current, "maximum", snapshot.health->maximum);
-        }
-        else
-        {
-            result["health"] = sol::lua_nil;
-        }
-        sol::table carried = lua.create_table();
-        for (const auto& [item, quantity] : snapshot.carried)
-        {
-            carried[item] = quantity;
-        }
-        result["carried"] = carried;
-        result["equipped"] = snapshot.equipped.has_value()
-                                 ? sol::make_object(lua, *snapshot.equipped)
-                                 : sol::make_object(lua, sol::lua_nil);
-        result["targetFeet"] = optionalVector(snapshot.targetFeet);
-        result["lastKnownTargetFeet"] = luaVector(lua, snapshot.lastKnownTargetFeet);
-        result["targetCenter"] = optionalVector(snapshot.targetCenter);
-        result["targetKind"] = snapshot.targetKind.has_value()
-                                   ? sol::make_object(lua, *snapshot.targetKind)
-                                   : sol::make_object(lua, sol::lua_nil);
-        if (snapshot.patrol.has_value())
-        {
-            result["patrol"] = lua.create_table_with(
-                "firstFeet",
-                luaVector(lua, snapshot.patrol->firstFeet),
-                "secondFeet",
-                luaVector(lua, snapshot.patrol->secondFeet),
-                "headingToSecond",
-                snapshot.patrol->headingToSecond);
-        }
-        else
-        {
-            result["patrol"] = sol::lua_nil;
-        }
-        if (snapshot.footing.has_value())
-        {
-            result["footing"] = lua.create_table_with(
-                "left", snapshot.footing->left, "right", snapshot.footing->right);
-        }
-        else
-        {
-            result["footing"] = sol::lua_nil;
-        }
-        result["stateElapsed"] = snapshot.facts.stateElapsed;
-        result["routeStatus"] = snapshot.routeStatus.has_value()
-                                    ? sol::make_object(lua, routeStatusName(*snapshot.routeStatus))
-                                    : sol::make_object(lua, sol::lua_nil);
-        result["routeComplete"] = snapshot.routeComplete;
-        result["exitFeet"] = optionalVector(snapshot.exitFeet);
-        sol::table pickups = lua.create_table();
-        for (const NpcPickupSnapshot& pickup : snapshot.pickups)
-        {
-            sol::table entry = lua.create_table();
-            entry["feet"] = luaVector(lua, pickup.feet);
-            entry["item"] = pickup.item;
-            entry["quantity"] = pickup.quantity;
-            entry["breakableBelow"] = optionalVector(pickup.breakableBelow);
-            pickups.add(entry);
-        }
-        result["pickups"] = pickups;
-        sol::table doors = lua.create_table();
-        for (const glm::vec2 door : snapshot.unexploredDoors)
-        {
-            doors.add(luaVector(lua, door));
-        }
-        result["unexploredDoors"] = doors;
-        sol::table roomsToDoors = lua.create_table();
-        for (const int rooms : snapshot.roomsToUnexploredDoors)
-        {
-            roomsToDoors.add(rooms);
-        }
-        result["roomsToUnexploredDoors"] = roomsToDoors;
-        sol::table shots = lua.create_table();
-        for (const NpcShotSnapshot& shot : snapshot.shots)
-        {
-            shots.add(lua.create_table_with(
-                "center", luaVector(lua, shot.center), "velocity", luaVector(lua, shot.velocity)));
-        }
-        result["shots"] = shots;
-        result["ceilingAbove"] = optionalVector(snapshot.ceilingAbove);
-
-        sol::table facts = lua.create_table();
-        facts["targetKnown"] = snapshot.facts.targetKnown;
-        facts["targetVisible"] = snapshot.facts.targetVisible;
-        facts["targetInPrimaryRange"] = snapshot.facts.targetInPrimaryRange;
-        facts["primaryReady"] = snapshot.facts.primaryReady;
-        facts["primaryActive"] = snapshot.facts.primaryActive;
-        facts["targetInSecondaryRange"] = snapshot.facts.targetInSecondaryRange;
-        facts["secondaryReady"] = snapshot.facts.secondaryReady;
-        facts["secondaryActive"] = snapshot.facts.secondaryActive;
-        facts["targetWithinStandoffDistance"] = snapshot.facts.targetWithinStandoffDistance;
-        facts["heardLanding"] = snapshot.facts.heardLanding;
-        facts["heardShot"] = snapshot.facts.heardShot;
-        facts["recentlyHit"] = snapshot.facts.recentlyHit;
-        facts["targetOnSameSurface"] = snapshot.facts.targetOnSameSurface;
-        facts["targetWithinNoticeDistance"] = snapshot.facts.targetWithinNoticeDistance;
-        facts["movementBlocked"] = snapshot.facts.movementBlocked;
-        facts["hasPatrol"] = snapshot.facts.hasPatrol;
-        facts["searches"] = snapshot.facts.searches;
-        facts["searchTimeUp"] = snapshot.facts.searchTimeUp;
-        for (const auto& [name, holds] : snapshot.facts.scripted)
-        {
-            facts[name] = holds;
-        }
-        result["facts"] = facts;
-        return result;
+        lua_State* state = lua.lua_state();
+        lua_createtable(state, 0, 4);
+        void* memory = lua_newuserdatauv(state, sizeof(HeldSnapshot), 0);
+        new (memory) HeldSnapshot{snapshot};
+        pushMetatable(state, &HeldSnapshotType, releaseHeldSnapshot, "__gc");
+        lua_setmetatable(state, -2);
+        lua_rawsetp(state, -2, &HeldSnapshotKey);
+        pushMetatable(state, &SnapshotViewType, readSnapshotField, "__index");
+        lua_setmetatable(state, -2);
+        return sol::stack::pop<sol::table>(state);
     }
 
     NpcActivityCommand commandFrom(const sol::object& object)

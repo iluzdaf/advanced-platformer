@@ -353,6 +353,9 @@ Each NPC update has three steps:
 - `LuaNpcScripts` loads each script into its own sandboxed environment: the base, math,
   string, and table libraries, no `require`, no files. Positions are `glm::vec2` bound
   as `vec2`, copied in and out; its constructor is a read-only global.
+- A script sees the snapshot as a table that fills each field the first time the script
+  reads it and keeps it for the rest of that call, so scripts pay only for the fields they
+  use. `pairs` over the snapshot therefore lists only fields already read.
 - Returned commands reject unknown fields, wrong types, and non-finite vectors.
 - Each visit has a `self` table keyed by `ActorId`, script, and activity. Each actor also
   has a `memory` table per script, which its facts and every activity of that script
