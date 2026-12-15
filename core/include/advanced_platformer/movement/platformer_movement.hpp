@@ -24,6 +24,7 @@ namespace advanced_platformer
         float groundAcceleration = 800.0F;
         float airAcceleration = 400.0F;
         float groundDeceleration = 1000.0F;
+        float groundTurnAcceleration = 1200.0F;
         float jumpSpeed = 240.0F;
         float gravity = DefaultGravity;
         float jumpReleaseGravity = 2.0F * DefaultGravity;
