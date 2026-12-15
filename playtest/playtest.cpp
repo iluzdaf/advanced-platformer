@@ -65,6 +65,7 @@ namespace advanced_platformer
         std::vector<std::string> scriptErrors;
         std::vector<std::string> map;
         std::vector<PacingSample> pacing;
+        std::map<std::string, std::map<std::string, NpcStateVisits>> npcStates;
     };
 
     namespace
@@ -99,6 +100,18 @@ namespace advanced_platformer
     {
         constexpr float StuckSeconds = 15.0F;
 
+        struct StateVisit
+        {
+            std::string npc;
+            std::string state;
+            std::size_t active = 0;
+            float elapsed = 0.0F;
+            glm::vec2 start{};
+            float seconds = 0.0F;
+            float farthest = 0.0F;
+            bool nearBot = false;
+        };
+
         struct PlaytestWatch
         {
             int lastHealth = 0;
@@ -110,6 +123,7 @@ namespace advanced_platformer
             std::vector<NpcNotice> noticedSinceSample;
             std::map<std::size_t, std::string> pickupsLeft;
             std::vector<std::string> collectedSinceSample;
+            std::map<std::uint32_t, StateVisit> stateVisits;
         };
 
         const Actor& playerOf(const GameLevel& level)
@@ -308,6 +322,76 @@ namespace advanced_platformer
 
     namespace
     {
+        void closeStateVisit(const StateVisit& visit, int tileSize, LevelPlaytest& result)
+        {
+            if (!visit.nearBot)
+            {
+                return;
+            }
+            NpcStateVisits& visits = result.npcStates[visit.npc][visit.state];
+            ++visits.visits;
+            visits.seconds += visit.seconds;
+            visits.reach += visit.farthest / static_cast<float>(tileSize);
+        }
+
+        void closeStateVisits(PlaytestWatch& watch, int tileSize, LevelPlaytest& result)
+        {
+            for (const auto& [id, visit] : watch.stateVisits)
+            {
+                closeStateVisit(visit, tileSize, result);
+            }
+            watch.stateVisits.clear();
+        }
+
+        void observeStates(
+            PlaytestWatch& watch,
+            const GameLevel& level,
+            const Actor& player,
+            float stepSeconds,
+            LevelPlaytest& result)
+        {
+            std::map<std::uint32_t, StateVisit> visits;
+            for (const Actor& actor : level.world.actors())
+            {
+                if (actor.id == player.id || actor.definitionName.empty() ||
+                    actor.life != LifeState::Alive || !actor.machine.has_value())
+                {
+                    continue;
+                }
+                const NpcMachine& machine = *actor.machine;
+                const glm::vec2 center = centerOf(actor.body.bounds);
+                auto open = watch.stateVisits.find(actor.id.value);
+                if (open != watch.stateVisits.end() &&
+                    (open->second.active != machine.active ||
+                     machine.stateElapsed < open->second.elapsed))
+                {
+                    closeStateVisit(open->second, level.map.tileSize(), result);
+                    watch.stateVisits.erase(open);
+                    open = watch.stateVisits.end();
+                }
+                StateVisit visit = open != watch.stateVisits.end()
+                                       ? open->second
+                                       : StateVisit{
+                                             .npc = actor.definitionName,
+                                             .state = activeNpcMachineState(machine).name,
+                                             .active = machine.active,
+                                             .start = center};
+                visit.seconds += stepSeconds;
+                visit.elapsed = machine.stateElapsed;
+                visit.farthest = std::max(visit.farthest, glm::distance(visit.start, center));
+                visit.nearBot = visit.nearBot || nearPlayer(actor, player);
+                visits.emplace(actor.id.value, std::move(visit));
+            }
+            for (const auto& [id, visit] : watch.stateVisits)
+            {
+                if (!visits.contains(id))
+                {
+                    closeStateVisit(visit, level.map.tileSize(), result);
+                }
+            }
+            watch.stateVisits = std::move(visits);
+        }
+
         void observeStep(
             PlaytestWatch& watch,
             const GameLevel& level,
@@ -326,6 +410,7 @@ namespace advanced_platformer
             }
             watch.lastHealth = health;
             observeNotices(watch, level, player);
+            observeStates(watch, level, player, stepSeconds, result);
 
             const glm::vec2 feet = feetOf(player.body.bounds);
             const Cell cell = cellAtFeet(level.map.tileSize(), feet);
@@ -422,6 +507,7 @@ namespace advanced_platformer
             const GameLevel& level = game.currentLevel();
             const std::uint32_t runSeed = game.runSeed();
             const int levelNumber = game.levelNumber();
+            const int tileSize = level.map.tileSize();
             LevelPlaytest result{
                 .runSeed = runSeed,
                 .level = levelNumber,
@@ -463,6 +549,7 @@ namespace advanced_platformer
                     last.noticed = std::move(watch.noticedSinceSample);
                     last.collected = std::move(watch.collectedSinceSample);
                     result.pacing.push_back(std::move(last));
+                    closeStateVisits(watch, tileSize, result);
                     return result;
                 }
                 if (game.levelNumber() != levelNumber)
@@ -473,6 +560,7 @@ namespace advanced_platformer
                     last.noticed = std::move(watch.noticedSinceSample);
                     last.collected = std::move(watch.collectedSinceSample);
                     result.pacing.push_back(std::move(last));
+                    closeStateVisits(watch, tileSize, result);
                     return result;
                 }
                 observeStep(watch, level, botState, stepSeconds, result);
@@ -480,6 +568,7 @@ namespace advanced_platformer
                 {
                     result.outcome = PlaytestOutcome::Stuck;
                     recordPacing(watch, level, stepSeconds, result);
+                    closeStateVisits(watch, tileSize, result);
                     return result;
                 }
                 if (watch.steps % stepsPerSample == 0)
@@ -488,6 +577,7 @@ namespace advanced_platformer
                 }
             }
             result.outcome = PlaytestOutcome::Timeout;
+            closeStateVisits(watch, tileSize, result);
             return result;
         }
     }
@@ -569,7 +659,8 @@ namespace advanced_platformer
             .pickupsCollected = level.pickupsCollected,
             .scriptErrors = level.scriptErrors,
             .map = level.map,
-            .pacing = level.pacing};
+            .pacing = level.pacing,
+            .npcStates = level.npcStates};
         std::string text;
         if (const auto error = glz::write_json(json, text))
         {

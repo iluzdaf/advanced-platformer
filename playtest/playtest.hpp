@@ -51,6 +51,13 @@ namespace advanced_platformer
         Cell cell;
     };
 
+    struct NpcStateVisits
+    {
+        int visits = 0;
+        float seconds = 0.0F;
+        float reach = 0.0F;
+    };
+
     struct LevelPlaytest
     {
         std::uint32_t runSeed = 0;
@@ -67,6 +74,7 @@ namespace advanced_platformer
         std::vector<std::string> scriptErrors;
         std::vector<std::string> map;
         std::vector<PacingSample> pacing;
+        std::map<std::string, std::map<std::string, NpcStateVisits>> npcStates;
     };
 
     GameContent playtestContent(GameContent content, const std::filesystem::path& botDirectory);
