@@ -50,6 +50,11 @@ namespace advanced_platformer
                    std::abs(body.velocity.x) <= StoppedSpeed;
         }
 
+        bool standsOffHeight(const Body& body, const PlatformerMovement& movement, glm::vec2 point)
+        {
+            return movement.grounded && std::abs(point.y - feetOf(body.bounds).y) > ArrivalDistance;
+        }
+
         InputIntentions approachAndBrake(
             const Body& body,
             const PlatformerMovement& movement,
@@ -114,11 +119,17 @@ namespace advanced_platformer
         StepProgress followWalkStep(
             const Body& body,
             const PlatformerMovement& movement,
+            PathFollower& follower,
             const Waypoint& waypoint)
         {
             if (stoppedAt(body, movement, waypoint.feet))
             {
                 return {true, {}};
+            }
+            if (standsOffHeight(body, movement, waypoint.feet))
+            {
+                clearPath(follower);
+                return {};
             }
             return {false, approachAndBrake(body, movement, waypoint.feet)};
         }
@@ -154,6 +165,11 @@ namespace advanced_platformer
                 }
                 else if (!letsGo && !stoppedAt(body, movement, takeoff))
                 {
+                    if (standsOffHeight(body, movement, takeoff))
+                    {
+                        clearPath(follower);
+                        return {};
+                    }
                     return {false, approachAndBrake(body, movement, takeoff)};
                 }
             }
@@ -332,7 +348,7 @@ namespace advanced_platformer
             case Traversal::Fly:
                 throw std::invalid_argument("A platformer actor cannot follow a flying path step");
             case Traversal::Walk:
-                progress = followWalkStep(body, movement, waypoint);
+                progress = followWalkStep(body, movement, follower, waypoint);
                 break;
             case Traversal::Climb:
                 if (climb == nullptr)
