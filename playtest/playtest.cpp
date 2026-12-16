@@ -9,6 +9,7 @@
 #include <format>
 #include <limits>
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -35,6 +36,7 @@
 #include "advanced_platformer/math/coordinates.hpp"
 #include "advanced_platformer/npc/npc.hpp"
 #include "advanced_platformer/npc/npc_state_machine.hpp"
+#include "advanced_platformer/physics/collision.hpp"
 #include "advanced_platformer/world/level_exit.hpp"
 #include "advanced_platformer/world/pickup.hpp"
 #include "advanced_platformer/world/tile_map.hpp"
@@ -66,6 +68,7 @@ namespace advanced_platformer
         std::vector<std::string> map;
         std::vector<PacingSample> pacing;
         std::map<std::string, std::map<std::string, NpcStateVisits>> npcStates;
+        std::map<std::string, int> interactions;
     };
 
     namespace
@@ -112,6 +115,14 @@ namespace advanced_platformer
             bool nearBot = false;
         };
 
+        constexpr float HitIntoHazardSeconds = 1.5F;
+
+        struct ActorHurt
+        {
+            int health = 0;
+            std::optional<float> hitByActorAt;
+        };
+
         struct PlaytestWatch
         {
             int lastHealth = 0;
@@ -124,6 +135,9 @@ namespace advanced_platformer
             std::map<std::size_t, std::string> pickupsLeft;
             std::vector<std::string> collectedSinceSample;
             std::map<std::uint32_t, StateVisit> stateVisits;
+            std::map<std::uint32_t, ActorHurt> hurt;
+            std::vector<Interaction> interactionsSinceSample;
+            int breakableTiles = 0;
         };
 
         const Actor& playerOf(const GameLevel& level)
@@ -392,6 +406,95 @@ namespace advanced_platformer
             watch.stateVisits = std::move(visits);
         }
 
+        std::string actorName(const Actor& actor)
+        {
+            return actor.definitionName.empty() ? "unknown" : actor.definitionName;
+        }
+
+        void recordInteraction(PlaytestWatch& watch, LevelPlaytest& result, Interaction interaction)
+        {
+            ++result.interactions[interaction.kind];
+            watch.interactionsSinceSample.push_back(std::move(interaction));
+        }
+
+        void observeHurt(
+            PlaytestWatch& watch,
+            const GameLevel& level,
+            float now,
+            LevelPlaytest& result)
+        {
+            const ActorId playerId = level.world.playerId();
+            std::map<std::uint32_t, ActorHurt> hurt;
+            for (const Actor& actor : level.world.actors())
+            {
+                if (!actor.health.has_value())
+                {
+                    continue;
+                }
+                ActorHurt state = watch.hurt.contains(actor.id.value)
+                                      ? watch.hurt.at(actor.id.value)
+                                      : ActorHurt{.health = actor.health->current};
+                if (actor.health->current < state.health)
+                {
+                    const Actor* attacker = actor.lastDamageSource.has_value()
+                                                ? level.world.findActor(*actor.lastDamageSource)
+                                                : nullptr;
+                    if (attacker != nullptr)
+                    {
+                        state.hitByActorAt = now;
+                        if (actor.id != playerId && attacker->id != playerId &&
+                            attacker->id != actor.id)
+                        {
+                            recordInteraction(
+                                watch,
+                                result,
+                                {.kind = "enemyHitEnemy",
+                                 .actor = actorName(actor),
+                                 .by = actorName(*attacker)});
+                        }
+                    }
+                    else if (touchDamageOverlapping(level.map, actor.body.bounds).has_value())
+                    {
+                        const bool knocked = state.hitByActorAt.has_value() &&
+                                             now - *state.hitByActorAt <= HitIntoHazardSeconds;
+                        recordInteraction(
+                            watch,
+                            result,
+                            {.kind = knocked ? "hitIntoHazard" : "hazardHit",
+                             .actor = actor.id == playerId ? "player" : actorName(actor),
+                             .by = "hazard"});
+                    }
+                }
+                state.health = actor.health->current;
+                hurt.emplace(actor.id.value, state);
+            }
+            watch.hurt = std::move(hurt);
+        }
+
+        int breakableTiles(const TileMap& map)
+        {
+            int count = 0;
+            for (int y = 0; y < map.height(); ++y)
+            {
+                for (int x = 0; x < map.width(); ++x)
+                {
+                    count += map.definitionAt({x, y}).breaksIntoTileId.has_value() ? 1 : 0;
+                }
+            }
+            return count;
+        }
+
+        void observeBrokenTiles(PlaytestWatch& watch, const GameLevel& level, LevelPlaytest& result)
+        {
+            const int left = breakableTiles(level.map);
+            for (int broken = left; broken < watch.breakableTiles; ++broken)
+            {
+                recordInteraction(
+                    watch, result, {.kind = "tileBroken", .actor = "tile", .by = "shot"});
+            }
+            watch.breakableTiles = left;
+        }
+
         void observeStep(
             PlaytestWatch& watch,
             const GameLevel& level,
@@ -411,6 +514,7 @@ namespace advanced_platformer
             watch.lastHealth = health;
             observeNotices(watch, level, player);
             observeStates(watch, level, player, stepSeconds, result);
+            observeHurt(watch, level, static_cast<float>(watch.steps) * stepSeconds, result);
 
             const glm::vec2 feet = feetOf(player.body.bounds);
             const Cell cell = cellAtFeet(level.map.tileSize(), feet);
@@ -461,6 +565,8 @@ namespace advanced_platformer
             sample.damage = std::exchange(watch.damageSinceSample, 0);
             sample.noticed = std::exchange(watch.noticedSinceSample, {});
             sample.collected = std::exchange(watch.collectedSinceSample, {});
+            observeBrokenTiles(watch, level, result);
+            sample.interactions = std::exchange(watch.interactionsSinceSample, {});
             result.pacing.push_back(std::move(sample));
         }
     }
@@ -520,6 +626,7 @@ namespace advanced_platformer
             PlaytestWatch watch;
             watch.lastHealth = healthOf(playerOf(level));
             watch.pickupsLeft = placedPickupsLeft(level);
+            watch.breakableTiles = breakableTiles(level.map);
             observeStep(watch, level, botStateName(playerOf(level)), 0.0F, result);
             recordPacing(watch, level, stepSeconds, result);
 
@@ -548,6 +655,7 @@ namespace advanced_platformer
                     last.damage = watch.damageSinceSample + healthBefore;
                     last.noticed = std::move(watch.noticedSinceSample);
                     last.collected = std::move(watch.collectedSinceSample);
+                    last.interactions = std::move(watch.interactionsSinceSample);
                     result.pacing.push_back(std::move(last));
                     closeStateVisits(watch, tileSize, result);
                     return result;
@@ -559,6 +667,7 @@ namespace advanced_platformer
                     last.damage = watch.damageSinceSample;
                     last.noticed = std::move(watch.noticedSinceSample);
                     last.collected = std::move(watch.collectedSinceSample);
+                    last.interactions = std::move(watch.interactionsSinceSample);
                     result.pacing.push_back(std::move(last));
                     closeStateVisits(watch, tileSize, result);
                     return result;
@@ -660,7 +769,8 @@ namespace advanced_platformer
             .scriptErrors = level.scriptErrors,
             .map = level.map,
             .pacing = level.pacing,
-            .npcStates = level.npcStates};
+            .npcStates = level.npcStates,
+            .interactions = level.interactions};
         std::string text;
         if (const auto error = glz::write_json(json, text))
         {

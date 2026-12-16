@@ -12,6 +12,12 @@
       "blocksMovement": true,
       "blocksSight": true,
       "climbable": true
+    },
+    "spikes": {
+      "sprite": { "position": [0, 0] },
+      "blocksMovement": false,
+      "blocksSight": false,
+      "touchDamage": { "damage": 1, "lift": 200, "repeatSeconds": 1.0, "height": 8 }
     }
   }
 }

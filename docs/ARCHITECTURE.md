@@ -758,6 +758,7 @@ replacement and gameplay control remain later integration work.
 | `npcs`          | Each NPC counted in `npcsNear`: `npc`, its machine `state`, and its offset from the bot in cells, `right` and `above` |
 | `noticed`       | Each NPC that started targeting the bot since the last sample, with `npc` and its distance in `cells`                 |
 | `collected`     | The item name of each pickup collected since the last sample                                                          |
+| `interactions`  | Each interaction since the last sample: `kind`, the `actor` it happened to and what it was `by` (see below)           |
 | `piece`         | The piece of the room the player stands in                                                                            |
 | `cell`          | The cell the player's feet are in, as `[x, y]`                                                                        |
 
@@ -766,6 +767,12 @@ replacement and gameplay control remain later integration work.
   them, and `reach`, the farthest each visit took the NPC from where it entered the state,
   in cells, added up. Dividing by `visits` says how long a move lasts and how far it goes,
   so a change to an NPC can be checked for a size a player would see.
+- `interactions` counts, per level, the moments when two of the game's systems met:
+  `hazardHit` (a hazard tile hurt an actor), `hitIntoHazard` (a hazard hurt an actor
+  within 1.5 seconds of another actor hitting it, as when a knockback throws the player
+  onto spikes), `enemyHitEnemy` (an NPC hurt another NPC) and `tileBroken` (a breakable
+  tile was broken). Each pacing sample lists the ones since the sample before, so they
+  can be placed in a room.
 
 ## Error handling and validation
 
