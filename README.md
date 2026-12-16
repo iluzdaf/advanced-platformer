@@ -129,6 +129,14 @@ build/mac-debug/advanced_platformer --seed 24 --bot playtest/assets --level 8 --
 ```
 
 `--seed` alone plays that run yourself, and `--bot` alone watches the bot from level 1.
+Without `--bot`, `--level` drops you straight into that level of the run with a fresh
+player, and a defeat starts you on that level again. `--assets` plays another content
+folder, so the same level can be compared with two versions of the content:
+
+```sh
+build/mac-debug/advanced_platformer --assets ab/A --seed 24 --level 5
+build/mac-debug/advanced_platformer --assets ab/B --seed 24 --level 5
+```
 
 ## Playing the example game
 

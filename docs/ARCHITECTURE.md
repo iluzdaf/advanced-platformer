@@ -498,8 +498,8 @@ to the traversal profile. The search itself does not change.
   inventory, and resets the camera. Velocities, projectiles, NPC and Lua state, and old
   IDs do not cross. Every exit leads to the next level, whose seed follows from the run
   seed and the level number.
-- A defeat starts a new run: level 1, a fresh player with full health and no items, and
-  the next run seed.
+- A defeat starts a new run: the run's first level (level 1 unless the game was launched
+  at another), a fresh player with full health and no items, and the next run seed.
 
 ### Data-driven level boundary
 
@@ -726,8 +726,12 @@ replacement and gameplay control remain later integration work.
   cell for a few seconds, and `kite`, `hold`, `dodge` and `keepAway` answer an opponent,
   each entered on a script fact and limited per approach. `playtestContent` builds that content on top of the shipped catalogs, so
   nothing of the bot ships with the game.
-- `advanced_platformer [--seed <run seed>] [--bot <directory>] [--level <level> [--seconds <seconds per level>]]`
-  replays a playtest level in the window. `--bot` loads the content through
+- `advanced_platformer [--seed <run seed>] [--assets <directory>] [--bot <directory>] [--level <level> [--seconds <seconds per level>]]`
+  replays a playtest level in the window. `--assets` loads the content from another
+  folder, such as one with a run's kept overrides copied in. Without `--bot`, `--level`
+  starts the run at that level with a fresh player, the level seed `runLevelSeed` gives it, and a defeat starts
+  the next run seed at that same level (the `Game` constructor's first level), so the
+  same level can be played with two content folders. `--bot` loads the content through
   `playtestContent`, and the session applies it again on every hot reload. `--level`
   first calls `playtestUntilLevel`, which plays the levels before it through
   `playtestRun` with the same time limit, so the window opens on the level exactly as

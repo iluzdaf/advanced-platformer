@@ -231,7 +231,11 @@ namespace advanced_platformer
         const ImGuiSession imgui(window.handle());
 
         SpriteRenderer renderer;
-        ContentSession content(AssetDirectory, renderer, WatchAssets, options.botDirectory);
+        ContentSession content(
+            options.assetDirectory.value_or(AssetDirectory),
+            renderer,
+            WatchAssets,
+            options.botDirectory);
         FixedStep fixedStep;
         GameContent loaded = content.load();
         Game game(
@@ -240,8 +244,9 @@ namespace advanced_platformer
             std::move(loaded.npcScripts),
             std::move(loaded.presentation),
             static_cast<float>(fixedStep.stepSeconds()),
-            options.runSeed.value_or(std::random_device{}()));
-        if (options.level.has_value())
+            options.runSeed.value_or(std::random_device{}()),
+            options.botDirectory.has_value() ? 1 : options.level.value_or(1));
+        if (options.level.has_value() && options.botDirectory.has_value())
         {
             playtestUntilLevel(
                 game,
