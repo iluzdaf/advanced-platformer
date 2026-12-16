@@ -731,7 +731,11 @@ replacement and gameplay control remain later integration work.
   folder, such as one with a run's kept overrides copied in. Without `--bot`, `--level`
   starts the run at that level with a fresh player, the level seed `runLevelSeed` gives it, and a defeat starts
   the next run seed at that same level (the `Game` constructor's first level), so the
-  same level can be played with two content folders. `--bot` loads the content through
+  same level can be played with two content folders. `--record <file>` writes one
+  `formatLevelPlaytest` line for each level the window plays, the same lines the runner
+  writes for the bot: `PlayControl` steps the game through `recordPlayStep`, which wraps
+  the runner's own `recordedUpdate`, so a person's play is measured like the bot's. A level
+  still open when the window closes ends as `quit`. `--bot` loads the content through
   `playtestContent`, and the session applies it again on every hot reload. `--level`
   first calls `playtestUntilLevel`, which plays the levels before it through
   `playtestRun` with the same time limit, so the window opens on the level exactly as

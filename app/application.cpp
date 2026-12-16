@@ -29,6 +29,7 @@
 #include "game.hpp"
 #include "session/level_requests.hpp"
 #include "session/play_control.hpp"
+#include "session/play_recording.hpp"
 #include "graphics/display_viewport.hpp"
 #include "graphics/game_window.hpp"
 #include "graphics/imgui_session.hpp"
@@ -254,6 +255,12 @@ namespace advanced_platformer
                 options.secondsPerLevel,
                 static_cast<float>(fixedStep.stepSeconds()));
         }
+        std::optional<PlayRecording> recording;
+        if (options.recordFile.has_value())
+        {
+            recording = openPlayRecording(
+                *options.recordFile, game, static_cast<float>(fixedStep.stepSeconds()));
+        }
         AudioDevice audio;
         std::shared_ptr<const SoundBuffer> playingMusic;
         DebugTools debugTools;
@@ -308,7 +315,8 @@ namespace advanced_platformer
                 {internalCursor,
                  ImGui::GetIO().WantCaptureMouse,
                  ImGui::GetIO().WantCaptureKeyboard},
-                profile);
+                profile,
+                recording.has_value() ? &*recording : nullptr);
 
             audio.collectFinished();
             const auto& requestedMusic = game.backgroundMusic();
@@ -350,6 +358,10 @@ namespace advanced_platformer
             window.present();
         }
 
+        if (recording.has_value())
+        {
+            closePlayRecording(*recording, game);
+        }
         return EXIT_SUCCESS;
     }
 }

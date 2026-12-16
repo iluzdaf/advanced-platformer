@@ -23,6 +23,7 @@ target_sources(
         ${PROJECT_SOURCE_DIR}/app/session/atlas_regions.cpp
         ${PROJECT_SOURCE_DIR}/app/session/level_requests.cpp
         ${PROJECT_SOURCE_DIR}/app/session/play_control.cpp
+        ${PROJECT_SOURCE_DIR}/app/session/play_recording.cpp
         ${PROJECT_SOURCE_DIR}/app/ui/inventory_layout.cpp
         ${PROJECT_SOURCE_DIR}/playtest/playtest.cpp
         ${PROJECT_SOURCE_DIR}/tests/core/actor/test_actor_system.cpp
@@ -35,6 +36,7 @@ target_sources(
         ${PROJECT_SOURCE_DIR}/tests/app/session/test_atlas_regions.cpp
         ${PROJECT_SOURCE_DIR}/tests/app/session/test_level_requests.cpp
         ${PROJECT_SOURCE_DIR}/tests/app/session/test_play_control.cpp
+        ${PROJECT_SOURCE_DIR}/tests/app/session/test_play_recording.cpp
         ${PROJECT_SOURCE_DIR}/tests/app/test_application_context.cpp
         ${PROJECT_SOURCE_DIR}/tests/app/test_launch_options.cpp
         ${PROJECT_SOURCE_DIR}/tests/app/ui/test_inventory_layout.cpp

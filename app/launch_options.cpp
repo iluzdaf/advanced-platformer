@@ -18,7 +18,7 @@ namespace advanced_platformer
     {
         constexpr std::string_view Usage =
             "the arguments are [--seed <run seed>] [--assets <directory>] [--bot <directory>] "
-            "[--level <level>] [--seconds <seconds per level>]";
+            "[--level <level>] [--seconds <seconds per level>] [--record <file>]";
 
         template <class T> T parsedNumber(std::string_view text, std::string_view option)
         {
@@ -64,6 +64,10 @@ namespace advanced_platformer
             else if (option == "--bot")
             {
                 options.botDirectory = optionValue(arguments, index, option);
+            }
+            else if (option == "--record")
+            {
+                options.recordFile = optionValue(arguments, index, option);
             }
             else if (option == "--level")
             {

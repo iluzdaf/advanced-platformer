@@ -25,6 +25,7 @@ target_sources(
         ${PROJECT_SOURCE_DIR}/app/session/content_session.cpp
         ${PROJECT_SOURCE_DIR}/app/session/level_requests.cpp
         ${PROJECT_SOURCE_DIR}/app/session/play_control.cpp
+        ${PROJECT_SOURCE_DIR}/app/session/play_recording.cpp
         ${PROJECT_SOURCE_DIR}/app/ui/exit_hint_ui.cpp
         ${PROJECT_SOURCE_DIR}/app/ui/health_hud_ui.cpp
         ${PROJECT_SOURCE_DIR}/app/ui/hud_draw.cpp

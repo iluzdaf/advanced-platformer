@@ -138,6 +138,9 @@ build/mac-debug/advanced_platformer --assets ab/A --seed 24 --level 5
 build/mac-debug/advanced_platformer --assets ab/B --seed 24 --level 5
 ```
 
+`--record <file>` writes your play as the same per-level lines the playtest runner writes
+for the bot, so your play can be measured the same way.
+
 ## Playing the example game
 
 | Action                                              | Controls                                  |

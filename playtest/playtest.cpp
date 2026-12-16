@@ -9,6 +9,7 @@
 #include <format>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -27,6 +28,7 @@
 #include "content/machine_catalog.hpp"
 #include "content/npc_script_catalog.hpp"
 #include "game.hpp"
+#include "advanced_platformer/input/input_state.hpp"
 #include "level/level_composition.hpp"
 #include "lua_script_diagnostic.hpp"
 #include "advanced_platformer/actor/actor.hpp"
@@ -607,87 +609,156 @@ namespace advanced_platformer
             }
             return rows;
         }
+    }
 
-        LevelPlaytest playtestLevel(Game& game, float secondsPerLevel, float stepSeconds)
+    struct LevelRecordingState
+    {
+        PlaytestWatch watch;
+        int stepsPerSample = 1;
+        bool sampledThisStep = false;
+        std::uint32_t runSeed = 0;
+        int levelNumber = 0;
+    };
+
+    LevelRecording startLevelRecording(const Game& game, float stepSeconds)
+    {
+        const GameLevel& level = game.currentLevel();
+        LevelRecording recording{
+            .level =
+                {.runSeed = game.runSeed(),
+                 .level = game.levelNumber(),
+                 .levelSeed = game.levelSeed(),
+                 .pickupsPlaced = static_cast<int>(level.pickupPlacementIds.size()),
+                 .map = levelMap(level.map)},
+            .state = std::make_shared<LevelRecordingState>()};
+        LevelRecordingState& state = *recording.state;
+        state.stepsPerSample =
+            std::max(1, static_cast<int>(std::lround(PacingSeconds / stepSeconds)));
+        state.runSeed = game.runSeed();
+        state.levelNumber = game.levelNumber();
+        PlaytestWatch& watch = state.watch;
+        watch.lastHealth = healthOf(playerOf(level));
+        watch.pickupsLeft = placedPickupsLeft(level);
+        watch.breakableTiles = breakableTiles(level.map);
+        observeStep(watch, level, botStateName(playerOf(level)), 0.0F, recording.level);
+        recordPacing(watch, level, stepSeconds, recording.level);
+        state.sampledThisStep = true;
+        return recording;
+    }
+
+    namespace
+    {
+        LevelPlaytest endedLevel(
+            LevelRecording& recording,
+            PlaytestOutcome outcome,
+            PacingSample last,
+            float stepSeconds,
+            int tileSize)
         {
-            const GameLevel& level = game.currentLevel();
-            const std::uint32_t runSeed = game.runSeed();
-            const int levelNumber = game.levelNumber();
-            const int tileSize = level.map.tileSize();
-            LevelPlaytest result{
-                .runSeed = runSeed,
-                .level = levelNumber,
-                .levelSeed = game.levelSeed(),
-                .pickupsPlaced = static_cast<int>(level.pickupPlacementIds.size()),
-                .map = levelMap(level.map)};
-
-            const int stepsPerSample =
-                std::max(1, static_cast<int>(std::lround(PacingSeconds / stepSeconds)));
-            PlaytestWatch watch;
-            watch.lastHealth = healthOf(playerOf(level));
-            watch.pickupsLeft = placedPickupsLeft(level);
-            watch.breakableTiles = breakableTiles(level.map);
-            observeStep(watch, level, botStateName(playerOf(level)), 0.0F, result);
-            recordPacing(watch, level, stepSeconds, result);
-
-            while (result.seconds < secondsPerLevel)
-            {
-                const Actor& player = playerOf(level);
-                const std::string nearest = nearestNpcName(level, player);
-                const std::string botState = botStateName(player);
-                const int healthBefore = healthOf(player);
-                PacingSample last = pacingSample(level, player, 0.0F);
-
-                game.update({}, stepSeconds);
-                game.takeSounds();
-                result.seconds += stepSeconds;
-                ++watch.steps;
-                recordScriptErrors(game, result);
-
-                if (game.runSeed() != runSeed)
-                {
-                    result.outcome = PlaytestOutcome::Defeated;
-                    result.damageByNearestNpc[nearest] += healthBefore;
-                    result.damageByBotState[botState] += healthBefore;
-                    result.healthLeft = 0;
-                    last.seconds = watchedSeconds(watch, stepSeconds);
-                    last.health = 0;
-                    last.damage = watch.damageSinceSample + healthBefore;
-                    last.noticed = std::move(watch.noticedSinceSample);
-                    last.collected = std::move(watch.collectedSinceSample);
-                    last.interactions = std::move(watch.interactionsSinceSample);
-                    result.pacing.push_back(std::move(last));
-                    closeStateVisits(watch, tileSize, result);
-                    return result;
-                }
-                if (game.levelNumber() != levelNumber)
-                {
-                    result.outcome = PlaytestOutcome::Exit;
-                    last.seconds = watchedSeconds(watch, stepSeconds);
-                    last.damage = watch.damageSinceSample;
-                    last.noticed = std::move(watch.noticedSinceSample);
-                    last.collected = std::move(watch.collectedSinceSample);
-                    last.interactions = std::move(watch.interactionsSinceSample);
-                    result.pacing.push_back(std::move(last));
-                    closeStateVisits(watch, tileSize, result);
-                    return result;
-                }
-                observeStep(watch, level, botState, stepSeconds, result);
-                if (watch.secondsSinceProgress >= StuckSeconds)
-                {
-                    result.outcome = PlaytestOutcome::Stuck;
-                    recordPacing(watch, level, stepSeconds, result);
-                    closeStateVisits(watch, tileSize, result);
-                    return result;
-                }
-                if (watch.steps % stepsPerSample == 0)
-                {
-                    recordPacing(watch, level, stepSeconds, result);
-                }
-            }
-            result.outcome = PlaytestOutcome::Timeout;
+            PlaytestWatch& watch = recording.state->watch;
+            LevelPlaytest result = std::move(recording.level);
+            result.outcome = outcome;
+            last.seconds = watchedSeconds(watch, stepSeconds);
+            last.noticed = std::move(watch.noticedSinceSample);
+            last.collected = std::move(watch.collectedSinceSample);
+            last.interactions = std::move(watch.interactionsSinceSample);
+            result.pacing.push_back(std::move(last));
             closeStateVisits(watch, tileSize, result);
             return result;
+        }
+    }
+
+    std::optional<LevelPlaytest> recordedUpdate(
+        LevelRecording& recording,
+        Game& game,
+        const InputIntentions& intentions,
+        float stepSeconds,
+        FrameProfile* profile)
+    {
+        LevelRecordingState& state = *recording.state;
+        PlaytestWatch& watch = state.watch;
+        LevelPlaytest& result = recording.level;
+        const int tileSize = game.currentLevel().map.tileSize();
+        const Actor& player = playerOf(game.currentLevel());
+        const std::string nearest = nearestNpcName(game.currentLevel(), player);
+        const std::string botState = botStateName(player);
+        const int healthBefore = healthOf(player);
+        PacingSample last = pacingSample(game.currentLevel(), player, 0.0F);
+
+        game.update(intentions, stepSeconds, profile);
+        result.seconds += stepSeconds;
+        ++watch.steps;
+        state.sampledThisStep = false;
+
+        if (game.runSeed() != state.runSeed)
+        {
+            result.damageByNearestNpc[nearest] += healthBefore;
+            result.damageByBotState[botState] += healthBefore;
+            result.healthLeft = 0;
+            last.health = 0;
+            last.damage = watch.damageSinceSample + healthBefore;
+            LevelPlaytest ended = endedLevel(
+                recording, PlaytestOutcome::Defeated, std::move(last), stepSeconds, tileSize);
+            recording = startLevelRecording(game, stepSeconds);
+            return ended;
+        }
+        if (game.levelNumber() != state.levelNumber)
+        {
+            last.damage = watch.damageSinceSample;
+            LevelPlaytest ended = endedLevel(
+                recording, PlaytestOutcome::Exit, std::move(last), stepSeconds, tileSize);
+            recording = startLevelRecording(game, stepSeconds);
+            return ended;
+        }
+        observeStep(watch, game.currentLevel(), botState, stepSeconds, result);
+        if (watch.steps % state.stepsPerSample == 0)
+        {
+            recordPacing(watch, game.currentLevel(), stepSeconds, result);
+            state.sampledThisStep = true;
+        }
+        return std::nullopt;
+    }
+
+    LevelPlaytest finishLevelRecording(
+        LevelRecording& recording,
+        const Game& game,
+        PlaytestOutcome outcome,
+        float stepSeconds)
+    {
+        LevelRecordingState& state = *recording.state;
+        if (outcome != PlaytestOutcome::Timeout && !state.sampledThisStep)
+        {
+            recordPacing(state.watch, game.currentLevel(), stepSeconds, recording.level);
+        }
+        LevelPlaytest result = std::move(recording.level);
+        result.outcome = outcome;
+        closeStateVisits(state.watch, game.currentLevel().map.tileSize(), result);
+        return result;
+    }
+
+    namespace
+    {
+        LevelPlaytest playtestLevel(Game& game, float secondsPerLevel, float stepSeconds)
+        {
+            LevelRecording recording = startLevelRecording(game, stepSeconds);
+            while (recording.level.seconds < secondsPerLevel)
+            {
+                std::optional<LevelPlaytest> ended =
+                    recordedUpdate(recording, game, {}, stepSeconds);
+                game.takeSounds();
+                LevelPlaytest& result = ended.has_value() ? *ended : recording.level;
+                recordScriptErrors(game, result);
+                if (ended.has_value())
+                {
+                    return std::move(*ended);
+                }
+                if (recording.state->watch.secondsSinceProgress >= StuckSeconds)
+                {
+                    return finishLevelRecording(
+                        recording, game, PlaytestOutcome::Stuck, stepSeconds);
+                }
+            }
+            return finishLevelRecording(recording, game, PlaytestOutcome::Timeout, stepSeconds);
         }
     }
 
@@ -747,6 +818,8 @@ namespace advanced_platformer
                 return "stuck";
             case PlaytestOutcome::Timeout:
                 return "timeout";
+            case PlaytestOutcome::Quit:
+                return "quit";
             }
             return "timeout";
         }

@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "game.hpp"
+#include "session/play_recording.hpp"
 #include "advanced_platformer/input/input_state.hpp"
 #include "advanced_platformer/timing/fixed_step.hpp"
 #include "advanced_platformer/timing/frame_profile.hpp"
@@ -83,12 +84,21 @@ namespace advanced_platformer
         Game& game,
         FixedStep& fixedStep,
         const PlayFrame& frame,
-        FrameProfile& profile)
+        FrameProfile& profile,
+        PlayRecording* recording)
     {
         const bool blocked = paused();
         clearBlockedInput(blocked, frame);
         const auto step = [&](float deltaTime)
-        { game.update(playerIntentions(game, frame), deltaTime, &profile); };
+        {
+            const InputIntentions intentions = playerIntentions(game, frame);
+            if (recording != nullptr)
+            {
+                recordPlayStep(*recording, game, intentions, deltaTime, &profile);
+                return;
+            }
+            game.update(intentions, deltaTime, &profile);
+        };
 
         if (!blocked && !interrupted)
         {

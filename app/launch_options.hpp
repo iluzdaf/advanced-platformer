@@ -12,6 +12,7 @@ namespace advanced_platformer
         std::optional<std::uint32_t> runSeed;
         std::optional<std::filesystem::path> assetDirectory;
         std::optional<std::filesystem::path> botDirectory;
+        std::optional<std::filesystem::path> recordFile;
         std::optional<int> level;
         float secondsPerLevel = 0.0F;
     };
