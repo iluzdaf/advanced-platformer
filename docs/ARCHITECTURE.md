@@ -711,9 +711,11 @@ replacement and gameplay control remain later integration work.
 
 ## Playtest
 
-- `advanced_platformer_playtest <run seed> <levels> [seconds per level] [--bot <directory>]`
-  plays a run headless through `Game`, with the shipped content, and prints one JSON line
-  per level.
+- `advanced_platformer_playtest --seed <run seed> --levels <levels> [--assets <directory>] [--bot <directory>] [--level <first level>] [--seconds <seconds per level>] [--record <file>]`
+  plays a run headless through `Game` and prints one JSON line per level, or writes the
+  lines to the `--record` file. `parsePlaytestOptions` reads the same option names as the
+  game's `parseLaunchOptions`; `--level` is the run's first level, as without `--bot` in
+  the game.
 - The bot is the player actor with senses and the `bot` machine from the bot directory's
   `machines.json`, whose activities and facts are in its `bot.lua`. The directory is
   `playtest/assets` unless `--bot` names another, so a bot can be edited and replayed
