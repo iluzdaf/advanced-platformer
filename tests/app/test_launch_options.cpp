@@ -32,6 +32,7 @@ TEST_CASE("No launch options plays a random run as the player", "[app][launch-op
     const advanced_platformer::LaunchOptions options = parsed({});
 
     CHECK_FALSE(options.runSeed.has_value());
+    CHECK_FALSE(options.assetDirectory.has_value());
     CHECK_FALSE(options.botDirectory.has_value());
     CHECK_FALSE(options.level.has_value());
 }
@@ -57,22 +58,33 @@ TEST_CASE("A watched level gives earlier levels the runner's time limit", "[app]
     CHECK(options.secondsPerLevel == advanced_platformer::DefaultPlaytestSecondsPerLevel);
 }
 
-TEST_CASE("A seed or a bot can be given alone", "[app][launch-options]")
+TEST_CASE(
+    "Launch options name the content, the run seed and the level to play yourself",
+    "[app][launch-options]")
+{
+    const advanced_platformer::LaunchOptions options =
+        parsed({"--assets", "ab/A", "--seed", "24", "--level", "5"});
+
+    CHECK(options.assetDirectory == std::filesystem::path("ab/A"));
+    CHECK(options.runSeed == 24U);
+    CHECK(options.level == 5);
+    CHECK_FALSE(options.botDirectory.has_value());
+}
+
+TEST_CASE("A seed, the content or a bot can be given alone", "[app][launch-options]")
 {
     CHECK(parsed({"--seed", "3"}).runSeed == 3U);
+    CHECK(parsed({"--assets", "ab/B"}).assetDirectory == std::filesystem::path("ab/B"));
     CHECK(parsed({"--bot", "kept/bot"}).botDirectory == std::filesystem::path("kept/bot"));
 }
 
-TEST_CASE("A level needs a bot to play the levels before it", "[app][launch-options]")
+TEST_CASE("Seconds per level need a bot and a level", "[app][launch-options]")
 {
     REQUIRE_THROWS_WITH(
-        parsed({"--level", "2"}), "--level needs --bot, which plays the levels before it");
-}
-
-TEST_CASE("Seconds per level need a level", "[app][launch-options]")
-{
+        parsed({"--bot", "playtest/assets", "--seconds", "240"}),
+        "--seconds needs --bot and --level");
     REQUIRE_THROWS_WITH(
-        parsed({"--bot", "playtest/assets", "--seconds", "240"}), "--seconds needs --level");
+        parsed({"--level", "2", "--seconds", "240"}), "--seconds needs --bot and --level");
 }
 
 TEST_CASE("Launch options refuse values out of range", "[app][launch-options]")
@@ -99,6 +111,6 @@ TEST_CASE("Launch options refuse an unknown option", "[app][launch-options]")
 {
     REQUIRE_THROWS_WITH(
         parsed({"--fast"}),
-        "the arguments are [--seed <run seed>] [--bot <directory>] [--level <level>] "
-        "[--seconds <seconds per level>]");
+        "the arguments are [--seed <run seed>] [--assets <directory>] [--bot <directory>] "
+        "[--level <level>] [--seconds <seconds per level>]");
 }

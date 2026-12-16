@@ -17,8 +17,8 @@ namespace advanced_platformer
     namespace
     {
         constexpr std::string_view Usage =
-            "the arguments are [--seed <run seed>] [--bot <directory>] [--level <level>] "
-            "[--seconds <seconds per level>]";
+            "the arguments are [--seed <run seed>] [--assets <directory>] [--bot <directory>] "
+            "[--level <level>] [--seconds <seconds per level>]";
 
         template <class T> T parsedNumber(std::string_view text, std::string_view option)
         {
@@ -57,6 +57,10 @@ namespace advanced_platformer
                 options.runSeed =
                     parsedNumber<std::uint32_t>(optionValue(arguments, index, option), option);
             }
+            else if (option == "--assets")
+            {
+                options.assetDirectory = optionValue(arguments, index, option);
+            }
             else if (option == "--bot")
             {
                 options.botDirectory = optionValue(arguments, index, option);
@@ -82,13 +86,9 @@ namespace advanced_platformer
         {
             throw std::invalid_argument("--seconds must be positive");
         }
-        if (options.level.has_value() && !options.botDirectory.has_value())
+        if (seconds.has_value() && !(options.level.has_value() && options.botDirectory.has_value()))
         {
-            throw std::invalid_argument("--level needs --bot, which plays the levels before it");
-        }
-        if (seconds.has_value() && !options.level.has_value())
-        {
-            throw std::invalid_argument("--seconds needs --level");
+            throw std::invalid_argument("--seconds needs --bot and --level");
         }
         options.secondsPerLevel = seconds.value_or(DefaultPlaytestSecondsPerLevel);
         return options;

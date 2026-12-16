@@ -114,6 +114,35 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "A run started at a later level begins there and restarts there after a defeat",
+    "[app][level-transition]")
+{
+    advanced_platformer::GameContent content =
+        tests::fixtureContent("tests/fixtures/rooms/contact_enemy/pieces.json");
+    content.npcScripts.loadScript("contact_enemy", "tests/fixtures/scripts/contact_enemy.lua");
+    advanced_platformer::Game game = tests::fixtureGame(std::move(content), 1, 3);
+    const auto initialHealth = game.playerHealth();
+    const auto initialInventory = game.playerInventory();
+
+    REQUIRE(game.levelNumber() == 3);
+    REQUIRE(game.levelSeed() == advanced_platformer::runLevelSeed(1, 3));
+
+    advanced_platformer::InputIntentions intentions;
+    intentions.direction.x = -1.0F;
+    for (int tick = 0; tick < MaximumSimulationTicks && game.runSeed() == 1U; ++tick)
+    {
+        game.update(intentions, tests::FixedStepSeconds);
+    }
+
+    const std::uint32_t runSeed = advanced_platformer::nextRunSeed(1);
+    REQUIRE(game.runSeed() == runSeed);
+    REQUIRE(game.levelNumber() == 3);
+    REQUIRE(game.levelSeed() == advanced_platformer::runLevelSeed(runSeed, 3));
+    REQUIRE(sameHealth(game.playerHealth(), initialHealth));
+    REQUIRE(sameInventory(game.playerInventory(), initialInventory));
+}
+
+TEST_CASE(
     "The game hints the missing item while the player stands in a locked exit",
     "[app][level-transition][exit]")
 {

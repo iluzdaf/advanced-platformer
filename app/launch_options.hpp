@@ -10,6 +10,7 @@ namespace advanced_platformer
     struct LaunchOptions
     {
         std::optional<std::uint32_t> runSeed;
+        std::optional<std::filesystem::path> assetDirectory;
         std::optional<std::filesystem::path> botDirectory;
         std::optional<int> level;
         float secondsPerLevel = 0.0F;

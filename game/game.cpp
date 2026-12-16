@@ -57,21 +57,23 @@ namespace advanced_platformer
         LuaNpcScripts npcScripts,
         LuaPresentationScript presentation,
         float stepSeconds,
-        std::uint32_t runSeed)
+        std::uint32_t runSeed,
+        int firstLevel)
         : gameCatalogs(std::move(gameCatalogs)),
           npcScripts(std::move(npcScripts)),
           presentation(std::move(presentation)),
           level(composePlayableLevel(
               this->gameCatalogs.pieces,
-              1,
-              runLevelSeed(runSeed, 1),
+              firstLevel,
+              runLevelSeed(runSeed, firstLevel),
               textureId,
               this->gameCatalogs,
               composePlayer(this->gameCatalogs, textureId),
               stepSeconds)),
           atlasTextureId(textureId),
           simulationStepSeconds(stepSeconds),
-          currentRunSeed(runSeed)
+          currentRunSeed(runSeed),
+          runFirstLevel(firstLevel)
     {
         if (!isFinitePositive(simulationStepSeconds))
         {
@@ -92,7 +94,9 @@ namespace advanced_platformer
         {
         case LevelChange::NewRun:
             enterLevel(
-                1, runLevelSeed(currentRunSeed, 1), composePlayer(gameCatalogs, atlasTextureId));
+                runFirstLevel,
+                runLevelSeed(currentRunSeed, runFirstLevel),
+                composePlayer(gameCatalogs, atlasTextureId));
             return;
         case LevelChange::NextLevel:
             enterLevel(

@@ -23,7 +23,8 @@ namespace tests
 
     inline advanced_platformer::Game fixtureGame(
         advanced_platformer::GameContent content,
-        std::uint32_t runSeed = 1)
+        std::uint32_t runSeed = 1,
+        int firstLevel = 1)
     {
         return {
             0,
@@ -31,7 +32,8 @@ namespace tests
             std::move(content.npcScripts),
             std::move(content.presentation),
             FixedStepSeconds,
-            runSeed};
+            runSeed,
+            firstLevel};
     }
 
     inline advanced_platformer::Game fixtureGame(const char* pieces = FixturePieces)

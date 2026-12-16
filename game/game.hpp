@@ -48,7 +48,8 @@ namespace advanced_platformer
             LuaNpcScripts npcScripts,
             LuaPresentationScript presentation,
             float simulationStepSeconds,
-            std::uint32_t runSeed);
+            std::uint32_t runSeed,
+            int firstLevel = 1);
 
         void update(
             const InputIntentions& intentions,
@@ -99,5 +100,6 @@ namespace advanced_platformer
         int atlasTextureId = 0;
         float simulationStepSeconds = 0.0F;
         std::uint32_t currentRunSeed = 0;
+        int runFirstLevel = 1;
     };
 }
