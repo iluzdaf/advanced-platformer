@@ -66,7 +66,9 @@ TEST_CASE(
     CHECK(field(lines[1], "outcome") == "\"quit\"");
 }
 
-TEST_CASE("Play control steps the game through a recording when it has one", "[app][play-recording]")
+TEST_CASE(
+    "Play control steps the game through a recording when it has one",
+    "[app][play-recording]")
 {
     const std::filesystem::path path =
         std::filesystem::temp_directory_path() / "advanced_platformer_play_control_recording.jsonl";
