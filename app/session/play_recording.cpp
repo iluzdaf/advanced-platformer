@@ -16,8 +16,12 @@ namespace advanced_platformer
     {
         void writeLevel(PlayRecording& recording, const LevelPlaytest& level)
         {
-            recording.file << formatLevelPlaytest(level) << '\n';
-            recording.file.flush();
+            if (!recording.file.has_value())
+            {
+                return;
+            }
+            *recording.file << formatLevelPlaytest(level) << '\n';
+            recording.file->flush();
         }
 
         bool recordingCurrentLevel(const PlayRecording& recording, const Game& game)
@@ -29,17 +33,18 @@ namespace advanced_platformer
     }
 
     PlayRecording openPlayRecording(
-        const std::filesystem::path& path,
+        const std::optional<std::filesystem::path>& path,
         const Game& game,
         float stepSeconds)
     {
         PlayRecording recording{
-            .file = std::ofstream(path),
+            .file = path.has_value() ? std::optional<std::ofstream>(std::ofstream(*path))
+                                     : std::nullopt,
             .level = startLevelRecording(game, stepSeconds),
             .stepSeconds = stepSeconds};
-        if (!recording.file)
+        if (recording.file.has_value() && !*recording.file)
         {
-            throw std::runtime_error("Could not open " + path.string() + " to record play");
+            throw std::runtime_error("Could not open " + path->string() + " to record play");
         }
         return recording;
     }
@@ -61,6 +66,25 @@ namespace advanced_platformer
         {
             writeLevel(recording, *ended);
         }
+    }
+
+    void moveOnFromGivenUpLevel(PlayRecording& recording, Game& game, float secondsPerLevel)
+    {
+        if (!recordingCurrentLevel(recording, game))
+        {
+            return;
+        }
+        const std::optional<PlaytestOutcome> givenUp =
+            givenUpOutcome(recording.level, secondsPerLevel);
+        if (!givenUp.has_value())
+        {
+            return;
+        }
+        writeLevel(
+            recording,
+            finishLevelRecording(recording.level, game, *givenUp, recording.stepSeconds));
+        game.changeLevel(LevelChange::NextLevel);
+        recording.level = startLevelRecording(game, recording.stepSeconds);
     }
 
     void closePlayRecording(PlayRecording& recording, const Game& game)

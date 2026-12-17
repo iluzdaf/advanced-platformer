@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -55,7 +56,7 @@ TEST_CASE(
     }
     REQUIRE(game.levelNumber() == 2);
     advanced_platformer::closePlayRecording(recording, game);
-    recording.file.close();
+    recording.file.reset();
 
     const std::vector<std::string> lines = recordedLines(path);
     std::filesystem::remove(path);
@@ -64,6 +65,54 @@ TEST_CASE(
     CHECK(field(lines[0], "outcome") == "\"exit\"");
     CHECK(field(lines[1], "level") == "2");
     CHECK(field(lines[1], "outcome") == "\"quit\"");
+}
+
+TEST_CASE(
+    "A recording moves on from a level the player is stuck on, like the runner",
+    "[app][play-recording]")
+{
+    const std::filesystem::path path =
+        std::filesystem::temp_directory_path() / "advanced_platformer_play_recording_stuck.jsonl";
+    advanced_platformer::Game game = tests::fixtureGame("tests/fixtures/rooms/finish/pieces.json");
+    advanced_platformer::PlayRecording recording =
+        advanced_platformer::openPlayRecording(path, game, tests::FixedStepSeconds);
+
+    for (int tick = 0; tick < MaximumSimulationTicks && game.levelNumber() == 1; ++tick)
+    {
+        advanced_platformer::recordPlayStep(recording, game, {}, tests::FixedStepSeconds, nullptr);
+        advanced_platformer::moveOnFromGivenUpLevel(recording, game, 300.0F);
+    }
+    recording.file.reset();
+
+    const std::vector<std::string> lines = recordedLines(path);
+    std::filesystem::remove(path);
+    REQUIRE(game.levelNumber() == 2);
+    REQUIRE(lines.size() == 1);
+    CHECK(field(lines[0], "level") == "1");
+    CHECK(field(lines[0], "outcome") == "\"stuck\"");
+    CHECK(recording.level.level.level == 2);
+}
+
+TEST_CASE(
+    "A recording moves on from a level at the time limit, even without a file",
+    "[app][play-recording]")
+{
+    advanced_platformer::Game game = tests::fixtureGame("tests/fixtures/rooms/finish/pieces.json");
+    advanced_platformer::PlayRecording recording =
+        advanced_platformer::openPlayRecording(std::nullopt, game, tests::FixedStepSeconds);
+    advanced_platformer::InputIntentions intentions;
+    intentions.direction.x = 1.0F;
+
+    for (int tick = 0; tick < MaximumSimulationTicks && game.levelNumber() == 1; ++tick)
+    {
+        advanced_platformer::recordPlayStep(
+            recording, game, intentions, tests::FixedStepSeconds, nullptr);
+        advanced_platformer::moveOnFromGivenUpLevel(recording, game, 1.0F);
+    }
+
+    REQUIRE(game.levelNumber() == 2);
+    CHECK_FALSE(recording.file.has_value());
+    CHECK(recording.level.level.seconds == 0.0F);
 }
 
 TEST_CASE(
@@ -83,6 +132,6 @@ TEST_CASE(
     play.advance(game, fixedStep, {}, profile, &recording);
 
     CHECK(recording.level.level.seconds == 3.0F * tests::FixedStepSeconds);
-    recording.file.close();
+    recording.file.reset();
     std::filesystem::remove(path);
 }

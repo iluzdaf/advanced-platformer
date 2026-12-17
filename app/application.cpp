@@ -30,6 +30,7 @@
 #include "session/level_requests.hpp"
 #include "session/play_control.hpp"
 #include "session/play_recording.hpp"
+#include "session/watched_run.hpp"
 #include "graphics/display_viewport.hpp"
 #include "graphics/game_window.hpp"
 #include "graphics/imgui_session.hpp"
@@ -256,17 +257,22 @@ namespace advanced_platformer
                 static_cast<float>(fixedStep.stepSeconds()));
         }
         std::optional<PlayRecording> recording;
-        if (options.recordFile.has_value())
+        if (options.recordFile.has_value() || options.botDirectory.has_value())
         {
             recording = openPlayRecording(
-                *options.recordFile, game, static_cast<float>(fixedStep.stepSeconds()));
+                options.recordFile, game, static_cast<float>(fixedStep.stepSeconds()));
         }
+        const std::optional<WatchedRun> watched =
+            options.botDirectory.has_value()
+                ? std::optional<WatchedRun>(watchRun(game, options.levels))
+                : std::nullopt;
+        bool runEnded = false;
         AudioDevice audio;
         std::shared_ptr<const SoundBuffer> playingMusic;
         DebugTools debugTools;
         Stopwatch frameClock;
 
-        while (!window.shouldClose() && !context.quitRequested)
+        while (!window.shouldClose() && !context.quitRequested && !runEnded)
         {
             glfwPollEvents();
             imgui.beginFrame();
@@ -317,6 +323,11 @@ namespace advanced_platformer
                  ImGui::GetIO().WantCaptureKeyboard},
                 profile,
                 recording.has_value() ? &*recording : nullptr);
+            if (watched.has_value() && recording.has_value())
+            {
+                moveOnFromGivenUpLevel(*recording, game, options.secondsPerLevel);
+                runEnded = watchedRunEnded(*watched, game);
+            }
 
             audio.collectFinished();
             const auto& requestedMusic = game.backgroundMusic();
@@ -358,7 +369,7 @@ namespace advanced_platformer
             window.present();
         }
 
-        if (recording.has_value())
+        if (recording.has_value() && !runEnded)
         {
             closePlayRecording(*recording, game);
         }
