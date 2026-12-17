@@ -779,12 +779,28 @@ namespace advanced_platformer
         return result;
     }
 
+    std::optional<PlaytestOutcome> givenUpOutcome(
+        const LevelRecording& recording,
+        float secondsPerLevel)
+    {
+        if (recording.state->watch.secondsSinceProgress >= StuckSeconds)
+        {
+            return PlaytestOutcome::Stuck;
+        }
+        if (recording.level.seconds >= secondsPerLevel)
+        {
+            return PlaytestOutcome::Timeout;
+        }
+        return std::nullopt;
+    }
+
     namespace
     {
         LevelPlaytest playtestLevel(Game& game, float secondsPerLevel, float stepSeconds)
         {
             LevelRecording recording = startLevelRecording(game, stepSeconds);
-            while (recording.level.seconds < secondsPerLevel)
+            std::optional<PlaytestOutcome> givenUp;
+            while (!givenUp.has_value())
             {
                 std::optional<LevelPlaytest> ended =
                     recordedUpdate(recording, game, {}, stepSeconds);
@@ -795,13 +811,9 @@ namespace advanced_platformer
                 {
                     return std::move(*ended);
                 }
-                if (recording.state->watch.secondsSinceProgress >= StuckSeconds)
-                {
-                    return finishLevelRecording(
-                        recording, game, PlaytestOutcome::Stuck, stepSeconds);
-                }
+                givenUp = givenUpOutcome(recording, secondsPerLevel);
             }
-            return finishLevelRecording(recording, game, PlaytestOutcome::Timeout, stepSeconds);
+            return finishLevelRecording(recording, game, *givenUp, stepSeconds);
         }
     }
 

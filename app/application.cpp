@@ -257,10 +257,10 @@ namespace advanced_platformer
                 static_cast<float>(fixedStep.stepSeconds()));
         }
         std::optional<PlayRecording> recording;
-        if (options.recordFile.has_value())
+        if (options.recordFile.has_value() || options.botDirectory.has_value())
         {
             recording = openPlayRecording(
-                *options.recordFile, game, static_cast<float>(fixedStep.stepSeconds()));
+                options.recordFile, game, static_cast<float>(fixedStep.stepSeconds()));
         }
         const std::optional<WatchedRun> watched =
             options.botDirectory.has_value()
@@ -323,7 +323,11 @@ namespace advanced_platformer
                  ImGui::GetIO().WantCaptureKeyboard},
                 profile,
                 recording.has_value() ? &*recording : nullptr);
-            runEnded = watched.has_value() && watchedRunEnded(*watched, game);
+            if (watched.has_value() && recording.has_value())
+            {
+                moveOnFromGivenUpLevel(*recording, game, options.secondsPerLevel);
+                runEnded = watchedRunEnded(*watched, game);
+            }
 
             audio.collectFinished();
             const auto& requestedMusic = game.backgroundMusic();

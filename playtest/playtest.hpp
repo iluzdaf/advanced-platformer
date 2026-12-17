@@ -121,6 +121,9 @@ namespace advanced_platformer
         const Game& game,
         PlaytestOutcome outcome,
         float stepSeconds);
+    std::optional<PlaytestOutcome> givenUpOutcome(
+        const LevelRecording& recording,
+        float secondsPerLevel);
     std::vector<LevelPlaytest> playtestRun(
         Game& game,
         int levels,

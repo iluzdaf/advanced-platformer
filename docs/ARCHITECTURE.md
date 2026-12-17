@@ -744,9 +744,13 @@ replacement and gameplay control remain later integration work.
   the runner reached it, with the same health, inventory and run seed. A defeat before
   that level stops the launch with an error. The keyboard does not steer the bot,
   because its machine sets the player's intentions every step. With `--bot` the window
-  closes when the run ends as the runner's would: `watchedRunEnded` compares the game
-  with the `WatchedRun` taken at launch, so a new run seed (a defeat) or a level past
-  `--levels` ends it, and the recording has no `quit` line then.
+  plays the run as the runner does: it always keeps a `PlayRecording` (without a file
+  unless `--record` names one), and `moveOnFromGivenUpLevel` asks the runner's
+  `givenUpOutcome` after each frame, so a stuck level or one at the `--seconds` limit
+  ends with that outcome and the run goes on to the next level. The window closes when
+  the run ends: `watchedRunEnded` compares the game with the `WatchedRun` taken at
+  launch, so a new run seed (a defeat) or a level past `--levels` ends it, and the
+  recording has no `quit` line then.
 - A level ends at the exit, when the player is defeated (which ends the run, as in the
   game), when for 15 seconds the player stands only in cells they were in during the
   15 seconds before (stuck), or at the time limit. After stuck or a timeout the run moves
