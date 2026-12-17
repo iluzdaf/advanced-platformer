@@ -21,6 +21,11 @@
       "id": "bat_1",
       "definition": "bat",
       "spawn": [15, 2]
+    },
+    {
+      "id": "spider_1",
+      "definition": "spider",
+      "spawn": [1, 3]
     }
   ]
 }

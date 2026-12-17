@@ -35,7 +35,7 @@
       "animations": "bat",
       "spriteAnchor": "center",
       "health": 1,
-      "movement": { "flying": { "speed": 100 } },
+      "movement": { "flying": { "speed": 110 } },
       "senses": { "noticeDistance": 120, "targetMemoryDuration": 3.0 },
       "machine": "flier",
       "primaryAttack": { "bite": {} }
@@ -117,16 +117,16 @@
       "animations": "zombie_soldier",
       "health": 2,
       "movement": { "platformer": {} },
-      "senses": { "standoffDistance": 48 },
+      "senses": { "standoffDistance": 48, "noticeDistance": 160 },
       "machine": "keep_distance",
       "primaryAttack": {
         "ranged": {
-          "projectileSpeed": 140,
-          "projectileLifetime": 0.75,
+          "projectileSpeed": 150,
+          "projectileLifetime": 1.15,
           "shootDuration": 0.3,
-          "recoveryDuration": 0.8,
-          "breaksTiles": true,
-          "sprite": { "position": [64, 216], "size": [8, 4] }
+          "recoveryDuration": 0.5,
+          "sprite": { "position": [64, 216], "size": [8, 4] },
+          "breaksTiles": true
         }
       }
     }

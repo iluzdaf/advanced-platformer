@@ -18,6 +18,8 @@ local KeepAwaySecondsLimit = 2.0
 local DoorReplansLimit = 4
 local PushDistance = 48.0
 local LowHealth = 2
+local LateLevelSeconds = 150
+local LevelChangeDistance = 64
 local CellSize = 16
 local NoProgressSeconds = 4.0
 local UnstickSecondsLimit = 2.0
@@ -29,6 +31,7 @@ local SniperItem = "Sniper"
 local ShotgunDistance = 64.0
 local SniperDistance = 96.0
 local BiteDistance = 24.0
+local ArmSecondsLimit = 20.0
 
 local function stillFor(memory, snapshot, step)
     local feet = snapshot.feet
@@ -177,6 +180,39 @@ local function nearestPickupOf(snapshot, item, skipped)
     return nearest
 end
 
+local function wantedGun(memory, snapshot)
+    local skipped = memory.skippedGuns or {}
+    local carriesGun = false
+    for _, gun in ipairs({ PistolItem, ShotgunItem, SniperItem }) do
+        carriesGun = carriesGun or (snapshot.carried[gun] or 0) > 0
+    end
+    local nearest, nearestDistance
+    for _, pickup in ipairs(snapshot.pickups) do
+        local item = pickup.item
+        local gun = item == PistolItem or item == ShotgunItem or item == SniperItem
+        local wanted = gun or (item == AmmoItem and carriesGun)
+        if wanted and pickup.breakableBelow == nil and not skipped[tostring(pickup.feet)] then
+            local distance = snapshot.feet:distance(pickup.feet)
+            if nearestDistance == nil or distance < nearestDistance then
+                nearest, nearestDistance = pickup.feet, distance
+            end
+        end
+    end
+    return nearest
+end
+
+local function stillWanted(memory, snapshot, feet)
+    if feet == nil or (memory.skippedGuns or {})[tostring(feet)] then
+        return false
+    end
+    for _, pickup in ipairs(snapshot.pickups) do
+        if pickup.feet == feet then
+            return true
+        end
+    end
+    return false
+end
+
 local function nearestOf(feet, points)
     local nearest, nearestDistance
     for _, point in ipairs(points) do
@@ -261,11 +297,18 @@ return {
                 and memory.lastTargetDistance ~= nil
                 and distance < memory.lastTargetDistance
             memory.lastTargetDistance = distance
+            local target = snapshot.targetCenter
+            local towardsBot = target ~= nil
+                and memory.lastTargetCenter ~= nil
+                and target:distance(snapshot.center)
+                    < memory.lastTargetCenter:distance(snapshot.center)
+            memory.lastTargetCenter = target
             if
                 not (
                     facts.targetVisible
                     and facts.targetOnSameSurface
                     and closing
+                    and towardsBot
                     and distance <= KiteDistance
                 )
             then
@@ -305,6 +348,7 @@ return {
                     and snapshot.targetKind == FlyerKind
                     and closing
                     and distance <= DodgeDistance
+                    and firstLoaded(snapshot) ~= nil
                 )
             then
                 memory.dodgeSeconds = 0
@@ -321,6 +365,7 @@ return {
                     and snapshot.targetKind == PouncerKind
                     and distance ~= nil
                     and distance <= PounceKeepAway
+                    and firstLoaded(snapshot) ~= nil
                 )
             then
                 memory.keepAwaySeconds = 0
@@ -329,13 +374,30 @@ return {
             return withinBudget(memory.keepAwaySeconds, step, KeepAwaySecondsLimit)
         end,
 
-        potionNeeded = function(memory, snapshot)
+        potionNeeded = function(memory, snapshot, step)
+            local feet = snapshot.feet
+            local jumped = memory.levelClockFeet ~= nil
+                and feet:distance(memory.levelClockFeet) > LevelChangeDistance
+            if jumped or (snapshot.exitFeet == nil and memory.exitWasKnown) then
+                memory.levelSeconds = 0
+            end
+            memory.levelClockFeet = feet
+            memory.exitWasKnown = snapshot.exitFeet ~= nil
+            memory.levelSeconds = (memory.levelSeconds or 0) + step
             local health = snapshot.health
             if health == nil or health.current > LowHealth then
                 return false
             end
+            local late = memory.levelSeconds > LateLevelSeconds
+            if late and snapshot.exitFeet ~= nil and health.current > 1 then
+                return false
+            end
             memory.unreachablePotions = memory.unreachablePotions or {}
             return nearestPickupOf(snapshot, PotionItem, memory.unreachablePotions) ~= nil
+        end,
+
+        gunWanted = function(memory, snapshot)
+            return firstLoaded(snapshot) == nil and wantedGun(memory, snapshot) ~= nil
         end,
 
         weaponBetter = function(_, snapshot)
@@ -453,7 +515,8 @@ return {
                 .. "nearest health potion in the level the route has not found "
                 .. "unreachable, keeping that potion as the goal while it is still "
                 .. "there, doing the same on the way as travel; the potion is drunk "
-                .. "from the bag once health is down to 1.",
+                .. "from the bag once health is down to 1. Once the exit is known and the "
+                .. "level has run LateLevelSeconds, only 1 health enters it.",
             update = function(_, snapshot, step, memory)
                 local potion = memory.healTarget
                 if not stillPlaced(snapshot, PotionItem, potion, memory.unreachablePotions) then
@@ -464,6 +527,42 @@ return {
                 end
                 memory.healTarget = potion
                 local command = routeWithReplan(memory, snapshot, step, potion)
+                return onTheWay(memory, snapshot, command)
+            end,
+        },
+
+        arm = {
+            description = "Entered while gunWanted: with no loaded gun, route to the nearest "
+                .. "gun, carried or not since a carried gun's pickup gives its ammo, or "
+                .. "ammo when it carries a gun, in a room it has entered, keeping that "
+                .. "pickup as the goal while it is still there, doing the same "
+                .. "on the way as travel. A pickup the "
+                .. "route finds unreachable, or not taken within ArmSecondsLimit, is "
+                .. "skipped for the rest of the level.",
+            update = function(_, snapshot, step, memory)
+                local level = tostring(snapshot.exitFeet)
+                if memory.armLevel ~= level or memory.skippedGuns == nil then
+                    memory.armLevel = level
+                    memory.skippedGuns = {}
+                end
+                local gun = wantedGun(memory, snapshot)
+                if gun ~= nil and stillWanted(memory, snapshot, memory.armTarget) then
+                    gun = memory.armTarget
+                end
+                if gun == nil then
+                    return onTheWay(memory, snapshot, { clearRoute = true })
+                end
+                if gun ~= memory.armTarget then
+                    memory.armTarget = gun
+                    memory.armSeconds = 0
+                    return onTheWay(memory, snapshot, { clearRoute = true, routeTo = gun })
+                end
+                memory.armSeconds = memory.armSeconds + step
+                local late = memory.armSeconds > ArmSecondsLimit
+                if snapshot.routeStatus == "unreachable" or late then
+                    memory.skippedGuns[tostring(gun)] = true
+                end
+                local command = routeWithReplan(memory, snapshot, step, gun)
                 return onTheWay(memory, snapshot, command)
             end,
         },
@@ -514,7 +613,7 @@ return {
 
         kite = {
             description = "Entered while targetClosingIn: back away from an opponent in sight"
-                .. " on the same surface that is within KiteDistance and closing in, "
+                .. " on the same surface that is within KiteDistance and moving closer, "
                 .. "aiming and firing at it, for at most KiteSecondsLimit per "
                 .. "approach.",
             update = function(_, snapshot, step, memory)
@@ -534,9 +633,11 @@ return {
         },
 
         dodge = {
-            description = "Entered while batDiving: run from a bat in sight that is within "
-                .. "DodgeDistance and closing in, dropping off ledges if they are in the "
-                .. "way, aiming and firing at it, for at most DodgeSecondsLimit per dive.",
+            description = "Entered while batDiving: while carrying a loaded gun, run from a "
+                .. "bat in sight that is within DodgeDistance and closing in, dropping off "
+                .. "ledges if they are in the way, aiming and firing at it, for at most "
+                .. "DodgeSecondsLimit per dive. With only the bite it is not entered, so the "
+                .. "bot keeps going and bites the bat once it is in reach.",
             update = function(_, snapshot, step, memory)
                 memory.dodgeSeconds = (memory.dodgeSeconds or 0) + step
                 local command = backAway(snapshot)
@@ -546,9 +647,10 @@ return {
         },
 
         keepAway = {
-            description = "Entered while spiderNear: back away from a spider in sight within "
-                .. "PounceKeepAway, aiming and firing at it, for at most "
-                .. "KeepAwaySecondsLimit per sighting.",
+            description = "Entered while spiderNear: while carrying a loaded gun, back away "
+                .. "from a spider in sight within PounceKeepAway, aiming and firing at it, for "
+                .. "at most KeepAwaySecondsLimit per sighting. With only the bite it is not "
+                .. "entered, so the bot walks on past the spider.",
             update = function(_, snapshot, step, memory)
                 memory.keepAwaySeconds = (memory.keepAwaySeconds or 0) + step
                 return drinkWhenLow(snapshot, backAway(snapshot))

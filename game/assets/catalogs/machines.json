@@ -534,7 +534,8 @@
           "when": {
             "targetVisible": true,
             "targetWithinStandoffDistance": true
-          }
+          },
+          "after": 1.0
         },
         {
           "from": "dive",
@@ -635,7 +636,7 @@
           "from": "dive",
           "to": "climb",
           "when": {},
-          "after": 0.6
+          "after": 1.4
         },
         {
           "from": "climb",
