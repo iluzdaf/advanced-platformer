@@ -241,10 +241,15 @@ TEST_CASE("A room piece file says how a run's levels grow", "[app][content][gene
     REQUIRE(catalog.run.mainRoutePercent == 60);
     REQUIRE(catalog.run.sideBranchRooms == 2);
 
+    REQUIRE_FALSE(catalog.run.focusPiece.has_value());
+
     tests::eraseKey(document.catalog["run"], "grid");
     const advanced_platformer::RoomPieces defaulted = loadFixture(document);
     REQUIRE(defaulted.run.grid.width == 9);
     REQUIRE(defaulted.run.grid.height == 7);
+
+    document.catalog["run"]["focusPiece"] = "hall";
+    REQUIRE(loadFixture(document).run.focusPiece == "hall");
 }
 
 TEST_CASE("A room piece file rejects runs it cannot build", "[app][content][generation]")
@@ -303,6 +308,11 @@ TEST_CASE("A room piece file rejects runs it cannot build", "[app][content][gene
     {
         run["grid"] = tests::numbers({0, 3});
         requireRejected(document, "run.grid: expected a positive size");
+    }
+    SECTION("A focus piece that does not exist")
+    {
+        run["focusPiece"] = "nowhere";
+        requireRejected(document, "run.focusPiece: expected the name of a piece");
     }
     SECTION("A field typo")
     {

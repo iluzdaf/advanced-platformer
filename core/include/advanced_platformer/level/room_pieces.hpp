@@ -65,6 +65,7 @@ namespace advanced_platformer
         int maxRooms = 0;
         int mainRoutePercent = 0;
         int sideBranchRooms = 0;
+        std::optional<std::string> focusPiece;
     };
 
     struct RoomPieces
