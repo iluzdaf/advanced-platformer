@@ -163,6 +163,20 @@ TEST_CASE("A gun without its ammo in the bag cannot be equipped", "[combat][weap
     REQUIRE(shotsPerPrimary(world) == 0);
 }
 
+TEST_CASE("Every projectile of a gun's shot names the gun that fired it", "[combat][weapon]")
+{
+    advanced_platformer::World world = makeWorld(1);
+    drawGun(world);
+
+    pullTrigger(world);
+
+    REQUIRE(world.projectiles().size() == 5);
+    for (const advanced_platformer::Projectile& projectile : world.projectiles())
+    {
+        REQUIRE(projectile.weapon == GunId);
+    }
+}
+
 TEST_CASE("A spread shot fans its projectiles evenly across the spread", "[combat][weapon]")
 {
     advanced_platformer::World world = makeWorld(1);

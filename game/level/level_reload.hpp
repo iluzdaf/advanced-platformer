@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "level_composition.hpp"
-#include "advanced_platformer/inventory/item.hpp"
+#include "advanced_platformer/inventory/item_id.hpp"
 
 namespace advanced_platformer
 {

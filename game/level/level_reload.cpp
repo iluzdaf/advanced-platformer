@@ -21,6 +21,7 @@
 #include "advanced_platformer/combat/combat.hpp"
 #include "advanced_platformer/inventory/inventory.hpp"
 #include "advanced_platformer/inventory/item.hpp"
+#include "advanced_platformer/inventory/item_id.hpp"
 #include "advanced_platformer/inventory/item_use.hpp"
 #include "advanced_platformer/math/aabb.hpp"
 #include "advanced_platformer/math/coordinates.hpp"
@@ -135,6 +136,10 @@ namespace advanced_platformer
             rebuilt.deathTimeRemaining = live.deathTimeRemaining;
             rebuilt.lastDamageTimeSeconds = live.lastDamageTimeSeconds;
             rebuilt.lastDamageSource = live.lastDamageSource;
+            if (live.lastDamageWeapon.has_value() && itemIds.contains(*live.lastDamageWeapon))
+            {
+                rebuilt.lastDamageWeapon = itemIds.at(*live.lastDamageWeapon);
+            }
             rebuilt.screenVisibility = live.screenVisibility;
 
             if (rebuilt.platformerMovement.has_value() && live.platformerMovement.has_value())

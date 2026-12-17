@@ -1,3 +1,4 @@
+#include "advanced_platformer/inventory/item_id.hpp"
 #include "advanced_platformer/inventory/item_use.hpp"
 
 #include <algorithm>

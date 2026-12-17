@@ -71,6 +71,14 @@ namespace advanced_platformer
         float reach = 0.0F;
     };
 
+    struct WeaponUse
+    {
+        int shots = 0;
+        int hits = 0;
+        int damage = 0;
+        int kills = 0;
+    };
+
     struct LevelPlaytest
     {
         std::uint32_t runSeed = 0;
@@ -89,6 +97,7 @@ namespace advanced_platformer
         std::vector<PacingSample> pacing;
         std::map<std::string, std::map<std::string, NpcStateVisits>> npcStates;
         std::map<std::string, int> interactions;
+        std::map<std::string, WeaponUse> weapons;
     };
 
     struct LevelRecordingState;

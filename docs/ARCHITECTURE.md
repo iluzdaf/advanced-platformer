@@ -474,7 +474,7 @@ to the traversal profile. The search itself does not change.
 | Knockback      | Optional on contact damage and pounces: the victim is thrown away from the attacker at `speed` and up at `lift`, by body centres, facing breaking a tie                                                                                   |
 | Projectile     | A swept cast picks the earliest blocking tile or eligible actor; any hit ends it and may break the tile, except that a piercing one damages each actor in its path once and flies on to a tile; owner and team exclude shooter and allies |
 | Burst          | A short visual queued where a projectile ends, recording impact or expiry; no collision or damage                                                                                                                                         |
-| Damage         | Queued by combat and projectiles, applied by `updateLifeState`, and stamped on the world clock; a knockback sets velocity and clears grounded                                                                                             |
+| Damage         | Queued by combat and projectiles, applied by `updateLifeState`, and stamped on the world clock with its source actor and, for a gun's projectile, the weapon item that fired it; a knockback sets velocity and clears grounded            |
 | Death          | Health at zero enters Dying with a timer; dying actors take no intentions or damage but still move and collide                                                                                                                            |
 
 - The death timer removes an NPC. For the player it marks the world defeated, which stops
@@ -783,6 +783,11 @@ replacement and gameplay control remain later integration work.
   onto spikes), `enemyHitEnemy` (an NPC hurt another NPC) and `tileBroken` (a breakable
   tile was broken). Each pacing sample lists the ones since the sample before, so they
   can be placed in a room.
+- `weapons` counts, per level and for each weapon the player used (by item name, or
+  `melee` for an attack without a weapon item): `shots` (ammo spent while it was
+  equipped), `hits` (steps in which it took health from an NPC), `damage` (the health it
+  took) and `kills` (hits that left the NPC at zero). Each projectile carries the item
+  that fired it, so a hit counts for that weapon even after a switch.
 
 ## Error handling and validation
 

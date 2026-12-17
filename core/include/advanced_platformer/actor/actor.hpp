@@ -9,7 +9,7 @@
 #include "advanced_platformer/combat/combat.hpp"
 #include "advanced_platformer/input/input_state.hpp"
 #include "advanced_platformer/inventory/inventory.hpp"
-#include "advanced_platformer/inventory/item.hpp"
+#include "advanced_platformer/inventory/item_id.hpp"
 #include "advanced_platformer/movement/flying_movement.hpp"
 #include "advanced_platformer/movement/platformer_movement.hpp"
 #include "advanced_platformer/movement/surface_climb.hpp"
@@ -49,6 +49,7 @@ namespace advanced_platformer
         float deathTimeRemaining = 0.0F;
         std::optional<double> lastDamageTimeSeconds;
         std::optional<ActorId> lastDamageSource;
+        std::optional<ItemId> lastDamageWeapon;
 
         std::optional<Sprite> sprite;
         std::optional<Animator> animator;

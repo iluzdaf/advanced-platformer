@@ -1,3 +1,4 @@
+#include "advanced_platformer/inventory/item_id.hpp"
 #include "advanced_platformer/world/world_requests.hpp"
 
 #include "advanced_platformer/math/validation.hpp"
@@ -23,7 +24,8 @@ namespace advanced_platformer
         ActorId target,
         int amount,
         std::optional<glm::vec2> knockback,
-        std::optional<ActorId> source)
+        std::optional<ActorId> source,
+        std::optional<ItemId> weapon)
     {
         if (!isValid(target) || amount <= 0)
         {
@@ -33,7 +35,7 @@ namespace advanced_platformer
         {
             throw std::invalid_argument("A knockback must be finite");
         }
-        damageRequests.push_back({target, amount, knockback, source});
+        damageRequests.push_back({target, amount, knockback, source, weapon});
     }
 
     void WorldRequests::remove(ActorId target)

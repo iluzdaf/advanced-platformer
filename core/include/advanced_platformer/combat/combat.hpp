@@ -6,6 +6,7 @@
 #include <glm/vec2.hpp>
 
 #include "advanced_platformer/actor/actor_id.hpp"
+#include "advanced_platformer/inventory/item_id.hpp"
 #include "advanced_platformer/math/aabb.hpp"
 #include "advanced_platformer/render/sprite.hpp"
 
@@ -93,6 +94,7 @@ namespace advanced_platformer
         int damage = 1;
         float lifetimeRemaining = 1.0F;
         std::optional<ActorId> owner;
+        std::optional<ItemId> weapon;
         Team team = Team::Neutral;
         Sprite sprite;
         bool breaksTiles = false;

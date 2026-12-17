@@ -14,6 +14,7 @@
 #include "advanced_platformer/actor/actor_id.hpp"
 #include "advanced_platformer/inventory/inventory.hpp"
 #include "advanced_platformer/inventory/item.hpp"
+#include "advanced_platformer/inventory/item_id.hpp"
 #include "advanced_platformer/math/aabb.hpp"
 #include "advanced_platformer/movement/platformer_movement.hpp"
 #include "advanced_platformer/npc/npc_state_machine.hpp"
