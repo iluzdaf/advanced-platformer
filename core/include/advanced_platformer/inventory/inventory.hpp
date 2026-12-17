@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "advanced_platformer/inventory/item.hpp"
+#include "advanced_platformer/inventory/item_id.hpp"
 
 namespace advanced_platformer
 {

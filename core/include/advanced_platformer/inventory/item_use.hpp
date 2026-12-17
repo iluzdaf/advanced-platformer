@@ -3,7 +3,7 @@
 #include <cstddef>
 
 #include "advanced_platformer/actor/actor_id.hpp"
-#include "advanced_platformer/inventory/item.hpp"
+#include "advanced_platformer/inventory/item_id.hpp"
 
 namespace advanced_platformer
 {
