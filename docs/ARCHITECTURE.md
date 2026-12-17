@@ -711,9 +711,11 @@ replacement and gameplay control remain later integration work.
 
 ## Playtest
 
-- `advanced_platformer_playtest <run seed> <levels> [seconds per level] [--bot <directory>]`
-  plays a run headless through `Game`, with the shipped content, and prints one JSON line
-  per level.
+- `advanced_platformer_playtest --seed <run seed> --levels <levels> [--assets <directory>] [--bot <directory>] [--level <first level>] [--seconds <seconds per level>] [--record <file>]`
+  plays a run headless through `Game` and prints one JSON line per level, or writes the
+  lines to the `--record` file. `parsePlaytestOptions` reads the same option names as the
+  game's `parseLaunchOptions`; `--level` is the run's first level, as without `--bot` in
+  the game.
 - The bot is the player actor with senses and the `bot` machine from the bot directory's
   `machines.json`, whose activities and facts are in its `bot.lua`. The directory is
   `playtest/assets` unless `--bot` names another, so a bot can be edited and replayed
@@ -731,7 +733,11 @@ replacement and gameplay control remain later integration work.
   folder, such as one with a run's kept overrides copied in. Without `--bot`, `--level`
   starts the run at that level with a fresh player, the level seed `runLevelSeed` gives it, and a defeat starts
   the next run seed at that same level (the `Game` constructor's first level), so the
-  same level can be played with two content folders. `--bot` loads the content through
+  same level can be played with two content folders. `--record <file>` writes one
+  `formatLevelPlaytest` line for each level the window plays, the same lines the runner
+  writes for the bot: `PlayControl` steps the game through `recordPlayStep`, which wraps
+  the runner's own `recordedUpdate`, so a person's play is measured like the bot's. A level
+  still open when the window closes ends as `quit`. `--bot` loads the content through
   `playtestContent`, and the session applies it again on every hot reload. `--level`
   first calls `playtestUntilLevel`, which plays the levels before it through
   `playtestRun` with the same time limit, so the window opens on the level exactly as

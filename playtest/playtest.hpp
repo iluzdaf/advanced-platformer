@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -11,7 +13,9 @@
 namespace advanced_platformer
 {
     class Game;
+    struct FrameProfile;
     struct GameContent;
+    struct InputIntentions;
 
     constexpr float DefaultPlaytestSecondsPerLevel = 120.0F;
 
@@ -20,7 +24,8 @@ namespace advanced_platformer
         Exit,
         Defeated,
         Stuck,
-        Timeout
+        Timeout,
+        Quit
     };
 
     struct NpcNotice
@@ -86,7 +91,27 @@ namespace advanced_platformer
         std::map<std::string, int> interactions;
     };
 
+    struct LevelRecordingState;
+
+    struct LevelRecording
+    {
+        LevelPlaytest level;
+        std::shared_ptr<LevelRecordingState> state;
+    };
+
     GameContent playtestContent(GameContent content, const std::filesystem::path& botDirectory);
+    LevelRecording startLevelRecording(const Game& game, float stepSeconds);
+    std::optional<LevelPlaytest> recordedUpdate(
+        LevelRecording& recording,
+        Game& game,
+        const InputIntentions& intentions,
+        float stepSeconds,
+        FrameProfile* profile = nullptr);
+    LevelPlaytest finishLevelRecording(
+        LevelRecording& recording,
+        const Game& game,
+        PlaytestOutcome outcome,
+        float stepSeconds);
     std::vector<LevelPlaytest> playtestRun(
         Game& game,
         int levels,

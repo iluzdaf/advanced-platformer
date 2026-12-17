@@ -11,6 +11,7 @@ namespace advanced_platformer
     class FixedStep;
     class Game;
     struct FrameProfile;
+    struct PlayRecording;
 
     struct PlayFrame
     {
@@ -34,7 +35,8 @@ namespace advanced_platformer
             Game& game,
             FixedStep& fixedStep,
             const PlayFrame& frame,
-            FrameProfile& profile);
+            FrameProfile& profile,
+            PlayRecording* recording = nullptr);
 
         bool inventoryOpen() const;
         bool simulationPaused() const;

@@ -71,6 +71,15 @@ TEST_CASE(
     CHECK_FALSE(options.botDirectory.has_value());
 }
 
+TEST_CASE("Launch options name the file that records the play", "[app][launch-options]")
+{
+    const advanced_platformer::LaunchOptions options =
+        parsed({"--assets", "ab/A", "--seed", "24", "--level", "5", "--record", "ab/A.jsonl"});
+
+    CHECK(options.recordFile == std::filesystem::path("ab/A.jsonl"));
+    CHECK_FALSE(parsed({}).recordFile.has_value());
+}
+
 TEST_CASE("A seed, the content or a bot can be given alone", "[app][launch-options]")
 {
     CHECK(parsed({"--seed", "3"}).runSeed == 3U);
@@ -112,5 +121,5 @@ TEST_CASE("Launch options refuse an unknown option", "[app][launch-options]")
     REQUIRE_THROWS_WITH(
         parsed({"--fast"}),
         "the arguments are [--seed <run seed>] [--assets <directory>] [--bot <directory>] "
-        "[--level <level>] [--seconds <seconds per level>]");
+        "[--level <level>] [--seconds <seconds per level>] [--record <file>]");
 }

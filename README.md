@@ -108,14 +108,16 @@ ctest --preset mac-debug -R "Pickup" --output-on-failure
 
 ## Playtest runner
 
-The playtest runner plays a run without a window and prints one JSON line per level.
-Give it a run seed, the number of levels, and optionally a time limit per level in
-seconds (120 by default). `--bot <directory>` plays with a bot from another directory
-than `playtest/assets`:
+The playtest runner plays a run without a window and prints one JSON line per level. It
+takes the game's option names. `--seed` and `--levels` say which run and how many levels to
+play. `--seconds` sets the time limit per level (120 by default), `--level` starts the run
+at a later level, `--bot <directory>` plays with a bot from another directory than
+`playtest/assets`, `--assets <directory>` loads the content from another directory, and
+`--record <file>` writes the lines to a file instead of the screen:
 
 ```sh
 cmake --build --preset mac-debug --target advanced_platformer_playtest
-build/mac-debug/advanced_platformer_playtest 1 5
+build/mac-debug/advanced_platformer_playtest --seed 1 --levels 5
 ```
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#playtest) describes the bot and each field.
@@ -137,6 +139,9 @@ folder, so the same level can be compared with two versions of the content:
 build/mac-debug/advanced_platformer --assets ab/A --seed 24 --level 5
 build/mac-debug/advanced_platformer --assets ab/B --seed 24 --level 5
 ```
+
+`--record <file>` writes your play as the same per-level lines the playtest runner writes
+for the bot, so your play can be measured the same way.
 
 ## Playing the example game
 

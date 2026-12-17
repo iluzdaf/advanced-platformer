@@ -1,22 +1,19 @@
-#include <charconv>
 #include <cstddef>
-#include <cstdint>
 #include <cstdlib>
 #include <exception>
-#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <ostream>
 #include <span>
 #include <stdexcept>
 #include <string>
-#include <string_view>
-#include <system_error>
 #include <utility>
-#include <vector>
 
 #include "content/game_content.hpp"
 #include "game.hpp"
 #include "level/level_composition.hpp"
 #include "playtest.hpp"
+#include "playtest_options.hpp"
 #include "advanced_platformer/timing/fixed_step.hpp"
 
 namespace
@@ -32,69 +29,14 @@ namespace
     constexpr const char* PlaytestAssetDirectory = "playtest/assets";
 #endif
 
-    template <class T> T parsedArgument(std::string_view text, std::string_view name)
-    {
-        T value{};
-        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-        if (error != std::errc{} || end != text.data() + text.size())
-        {
-            throw std::invalid_argument(std::string(name) + " must be a number");
-        }
-        return value;
-    }
-
-    struct PlaytestArguments
-    {
-        std::uint32_t runSeed = 0;
-        int levels = 0;
-        float secondsPerLevel = advanced_platformer::DefaultPlaytestSecondsPerLevel;
-        std::filesystem::path botDirectory = PlaytestAssetDirectory;
-    };
-
-    PlaytestArguments parsedArguments(std::span<char*> arguments)
-    {
-        PlaytestArguments parsed;
-        std::vector<std::string_view> positional;
-        for (std::size_t index = 1; index < arguments.size(); ++index)
-        {
-            const std::string_view argument = arguments[index];
-            if (argument == "--bot")
-            {
-                if (index + 1 == arguments.size())
-                {
-                    throw std::invalid_argument("--bot needs a directory");
-                }
-                parsed.botDirectory = arguments[++index];
-            }
-            else
-            {
-                positional.push_back(argument);
-            }
-        }
-        if (positional.size() < 2 || positional.size() > 3)
-        {
-            throw std::invalid_argument(
-                "the arguments are <run seed> <levels> [seconds per level] [--bot <directory>]");
-        }
-        parsed.runSeed = parsedArgument<std::uint32_t>(positional[0], "The run seed");
-        parsed.levels = parsedArgument<int>(positional[1], "The level count");
-        if (positional.size() == 3)
-        {
-            parsed.secondsPerLevel = parsedArgument<float>(positional[2], "The seconds");
-        }
-        if (parsed.levels < 1 || !(parsed.secondsPerLevel > 0.0F))
-        {
-            throw std::invalid_argument("The level count and seconds must be positive");
-        }
-        return parsed;
-    }
-
     int runPlaytest(std::span<char*> arguments)
     {
-        const PlaytestArguments parsed = parsedArguments(arguments);
+        const advanced_platformer::PlaytestOptions options =
+            advanced_platformer::parsePlaytestOptions(arguments);
         constexpr auto StepSeconds = static_cast<float>(advanced_platformer::FixedDeltaSeconds);
         advanced_platformer::GameContent content = advanced_platformer::playtestContent(
-            advanced_platformer::loadGameContent(AssetDirectory), parsed.botDirectory);
+            advanced_platformer::loadGameContent(options.assetDirectory.value_or(AssetDirectory)),
+            options.botDirectory.value_or(PlaytestAssetDirectory));
         advanced_platformer::validateRoomPieces(content.gameCatalogs, StepSeconds);
         advanced_platformer::Game game{
             0,
@@ -102,11 +44,23 @@ namespace
             std::move(content.npcScripts),
             std::move(content.presentation),
             StepSeconds,
-            parsed.runSeed};
-        for (const advanced_platformer::LevelPlaytest& level : advanced_platformer::playtestRun(
-                 game, parsed.levels, parsed.secondsPerLevel, StepSeconds))
+            options.runSeed,
+            options.firstLevel};
+        std::ofstream recordFile;
+        if (options.recordFile.has_value())
         {
-            std::cout << advanced_platformer::formatLevelPlaytest(level) << '\n';
+            recordFile.open(*options.recordFile);
+            if (!recordFile)
+            {
+                throw std::runtime_error(
+                    "Could not open " + options.recordFile->string() + " to record the playtest");
+            }
+        }
+        std::ostream& output = options.recordFile.has_value() ? recordFile : std::cout;
+        for (const advanced_platformer::LevelPlaytest& level : advanced_platformer::playtestRun(
+                 game, options.levels, options.secondsPerLevel, StepSeconds))
+        {
+            output << advanced_platformer::formatLevelPlaytest(level) << '\n';
         }
         return EXIT_SUCCESS;
     }
