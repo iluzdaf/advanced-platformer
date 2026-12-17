@@ -58,6 +58,15 @@ TEST_CASE("A watched level gives earlier levels the runner's time limit", "[app]
     CHECK(options.secondsPerLevel == advanced_platformer::DefaultPlaytestSecondsPerLevel);
 }
 
+TEST_CASE("Launch options name how many levels the watched run plays", "[app][launch-options]")
+{
+    const advanced_platformer::LaunchOptions options =
+        parsed({"--seed", "24", "--bot", "playtest/assets", "--level", "4", "--levels", "10"});
+
+    CHECK(options.levels == 10);
+    CHECK_FALSE(parsed({"--bot", "playtest/assets"}).levels.has_value());
+}
+
 TEST_CASE(
     "Launch options name the content, the run seed and the level to play yourself",
     "[app][launch-options]")
@@ -96,6 +105,17 @@ TEST_CASE("Seconds per level need a bot and a level", "[app][launch-options]")
         parsed({"--level", "2", "--seconds", "240"}), "--seconds needs --bot and --level");
 }
 
+TEST_CASE("Levels need a bot and must reach the watched level", "[app][launch-options]")
+{
+    REQUIRE_THROWS_WITH(parsed({"--seed", "24", "--levels", "10"}), "--levels needs --bot");
+    REQUIRE_THROWS_WITH(
+        parsed({"--bot", "playtest/assets", "--level", "4", "--levels", "3"}),
+        "--levels must reach the level to watch");
+    REQUIRE_THROWS_WITH(
+        parsed({"--bot", "playtest/assets", "--levels", "0"}),
+        "--levels must reach the level to watch");
+}
+
 TEST_CASE("Launch options refuse values out of range", "[app][launch-options]")
 {
     REQUIRE_THROWS_WITH(
@@ -121,5 +141,5 @@ TEST_CASE("Launch options refuse an unknown option", "[app][launch-options]")
     REQUIRE_THROWS_WITH(
         parsed({"--fast"}),
         "the arguments are [--seed <run seed>] [--assets <directory>] [--bot <directory>] "
-        "[--level <level>] [--seconds <seconds per level>] [--record <file>]");
+        "[--level <level>] [--levels <levels>] [--seconds <seconds per level>] [--record <file>]");
 }

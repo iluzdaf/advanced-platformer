@@ -130,6 +130,9 @@ level (`--seconds` changes it), and then you watch it play that level:
 build/mac-debug/advanced_platformer --seed 24 --bot playtest/assets --level 8 --seconds 240
 ```
 
+The window closes when the bot's run ends: at its first defeat, or after the last level
+`--levels` names (`--levels 10` stops where the runner's `--levels 10` does).
+
 `--seed` alone plays that run yourself, and `--bot` alone watches the bot from level 1.
 Without `--bot`, `--level` drops you straight into that level of the run with a fresh
 player, and a defeat starts you on that level again. `--assets` plays another content

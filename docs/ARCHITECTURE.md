@@ -728,7 +728,7 @@ replacement and gameplay control remain later integration work.
   cell for a few seconds, and `kite`, `hold`, `dodge` and `keepAway` answer an opponent,
   each entered on a script fact and limited per approach. `playtestContent` builds that content on top of the shipped catalogs, so
   nothing of the bot ships with the game.
-- `advanced_platformer [--seed <run seed>] [--assets <directory>] [--bot <directory>] [--level <level> [--seconds <seconds per level>]]`
+- `advanced_platformer [--seed <run seed>] [--assets <directory>] [--bot <directory>] [--level <level> [--seconds <seconds per level>]] [--levels <levels>]`
   replays a playtest level in the window. `--assets` loads the content from another
   folder, such as one with a run's kept overrides copied in. Without `--bot`, `--level`
   starts the run at that level with a fresh player, the level seed `runLevelSeed` gives it, and a defeat starts
@@ -743,7 +743,10 @@ replacement and gameplay control remain later integration work.
   `playtestRun` with the same time limit, so the window opens on the level exactly as
   the runner reached it, with the same health, inventory and run seed. A defeat before
   that level stops the launch with an error. The keyboard does not steer the bot,
-  because its machine sets the player's intentions every step.
+  because its machine sets the player's intentions every step. With `--bot` the window
+  closes when the run ends as the runner's would: `watchedRunEnded` compares the game
+  with the `WatchedRun` taken at launch, so a new run seed (a defeat) or a level past
+  `--levels` ends it, and the recording has no `quit` line then.
 - A level ends at the exit, when the player is defeated (which ends the run, as in the
   game), when for 15 seconds the player stands only in cells they were in during the
   15 seconds before (stuck), or at the time limit. After stuck or a timeout the run moves

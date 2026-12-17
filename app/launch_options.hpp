@@ -14,6 +14,7 @@ namespace advanced_platformer
         std::optional<std::filesystem::path> botDirectory;
         std::optional<std::filesystem::path> recordFile;
         std::optional<int> level;
+        std::optional<int> levels;
         float secondsPerLevel = 0.0F;
     };
 

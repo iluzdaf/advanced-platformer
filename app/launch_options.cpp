@@ -18,7 +18,8 @@ namespace advanced_platformer
     {
         constexpr std::string_view Usage =
             "the arguments are [--seed <run seed>] [--assets <directory>] [--bot <directory>] "
-            "[--level <level>] [--seconds <seconds per level>] [--record <file>]";
+            "[--level <level>] [--levels <levels>] [--seconds <seconds per level>] [--record "
+            "<file>]";
 
         template <class T> T parsedNumber(std::string_view text, std::string_view option)
         {
@@ -73,6 +74,10 @@ namespace advanced_platformer
             {
                 options.level = parsedNumber<int>(optionValue(arguments, index, option), option);
             }
+            else if (option == "--levels")
+            {
+                options.levels = parsedNumber<int>(optionValue(arguments, index, option), option);
+            }
             else if (option == "--seconds")
             {
                 seconds = parsedNumber<float>(optionValue(arguments, index, option), option);
@@ -85,6 +90,14 @@ namespace advanced_platformer
         if (options.level.has_value() && *options.level < 1)
         {
             throw std::invalid_argument("--level must be 1 or more");
+        }
+        if (options.levels.has_value() && !options.botDirectory.has_value())
+        {
+            throw std::invalid_argument("--levels needs --bot");
+        }
+        if (options.levels.has_value() && *options.levels < options.level.value_or(1))
+        {
+            throw std::invalid_argument("--levels must reach the level to watch");
         }
         if (seconds.has_value() && !(*seconds > 0.0F))
         {
