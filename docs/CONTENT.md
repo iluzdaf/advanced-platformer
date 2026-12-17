@@ -78,6 +78,7 @@ the levels grow:
 | `mainRoutePercent` | Yes      | The share of a level's rooms on the main route from the start to the exit, 1 to 100. At least 2 rooms. |
 | `sideBranchRooms`  | Yes      | The most rooms a side branch runs away from the main route. At least 1.                                |
 | `grid`             | No       | The grid of room slots, `[columns, rows]`. Defaults to `[9, 7]`.                                       |
+| `focusPiece`       | No       | The name of one piece that every level is built around instead. See [Focus piece](#focus-piece).       |
 
 The rooms grow from the centre slot of the grid, each new room opening off one room
 already placed and touching no other, so they form branching corridors without loops.
@@ -93,6 +94,18 @@ wall between them, and empty slots are filled with the start piece's corner tile
 so the level has the start piece's player spawn, the exit piece's exit, and every
 piece's actors and pickups. Coordinates start at the top-left, with Y pointing down. A
 pickup falls until it rests on a tile, and falls again if that tile breaks.
+
+### Focus piece
+
+A `run` with a `focusPiece` builds every level around that one piece, for playing it on
+its own, as in an A/B playtest. The piece sits unflipped in the centre slot, and each of
+its doors leads to a one-door room: a start piece's room leads to an exit, an exit's
+room comes from a start, and any other piece is entered from a start room and leaves to
+an exit room. A piece with one door gets a start room with a second door that leads on
+to the exit. Every other door ends in a one-door room of its own. Only the focus piece
+places actors and pickups; the other rooms bring only their tiles, the player spawn and
+the exit. The seed picks which doors lead in and out and which pieces fill the other
+rooms, and the level number changes nothing.
 
 ## Room pieces
 

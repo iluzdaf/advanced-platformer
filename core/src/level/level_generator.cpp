@@ -5,7 +5,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -238,6 +240,50 @@ namespace advanced_platformer
             return role != RoomRole::Start && role != RoomRole::Exit;
         }
 
+        std::vector<RoomChoice> candidatesFor(
+            const RoomPieces& roomPieces,
+            const RoomLayout& layout,
+            std::size_t room)
+        {
+            const RoomDoors doors = layout.rooms[room].doors;
+            std::vector<RoomChoice> candidates;
+            for (std::size_t piece = 0; piece < roomPieces.pieces.size(); ++piece)
+            {
+                const RoomPiece& candidate = roomPieces.pieces[piece];
+                if (!roleFits(candidate.role, room, layout))
+                {
+                    continue;
+                }
+                if (candidate.doors == doors)
+                {
+                    candidates.push_back({piece, false});
+                }
+                if (candidate.mirror && mirroredDoors(candidate.doors) == doors)
+                {
+                    candidates.push_back({piece, true});
+                }
+            }
+            return candidates;
+        }
+
+        RoomChoice chooseRoom(
+            const RoomPieces& roomPieces,
+            const RoomLayout& layout,
+            std::size_t room,
+            LevelRandom& random)
+        {
+            const std::vector<RoomChoice> candidates = candidatesFor(roomPieces, layout, room);
+            if (candidates.empty())
+            {
+                throw std::invalid_argument(
+                    std::format(
+                        "no {} piece has doors {}",
+                        roleNeeded(room, layout),
+                        doorNames(layout.rooms[room].doors)));
+            }
+            return candidates[randomBelow(random, candidates.size())];
+        }
+
         std::vector<RoomChoice> chooseRooms(
             const RoomPieces& roomPieces,
             const RoomLayout& layout,
@@ -247,33 +293,7 @@ namespace advanced_platformer
             choices.reserve(layout.rooms.size());
             for (std::size_t room = 0; room < layout.rooms.size(); ++room)
             {
-                const RoomDoors doors = layout.rooms[room].doors;
-                std::vector<RoomChoice> candidates;
-                for (std::size_t piece = 0; piece < roomPieces.pieces.size(); ++piece)
-                {
-                    const RoomPiece& candidate = roomPieces.pieces[piece];
-                    if (!roleFits(candidate.role, room, layout))
-                    {
-                        continue;
-                    }
-                    if (candidate.doors == doors)
-                    {
-                        candidates.push_back({piece, false});
-                    }
-                    if (candidate.mirror && mirroredDoors(candidate.doors) == doors)
-                    {
-                        candidates.push_back({piece, true});
-                    }
-                }
-                if (candidates.empty())
-                {
-                    throw std::invalid_argument(
-                        std::format(
-                            "no {} piece has doors {}",
-                            roleNeeded(room, layout),
-                            doorNames(doors)));
-                }
-                choices.push_back(candidates[randomBelow(random, candidates.size())]);
+                choices.push_back(chooseRoom(roomPieces, layout, room, random));
             }
             return choices;
         }
@@ -286,7 +306,8 @@ namespace advanced_platformer
         GeneratedLevel stitchRooms(
             const RoomPieces& roomPieces,
             const RoomLayout& layout,
-            const std::vector<RoomChoice>& choices)
+            const std::vector<RoomChoice>& choices,
+            std::optional<std::size_t> placingRoom)
         {
             Cell least = layout.rooms.front().grid;
             Cell most = least;
@@ -342,6 +363,10 @@ namespace advanced_platformer
                     level.exit = *piece.exit;
                     level.exit.spawn = placed(piece.exit->spawn);
                 }
+                if (placingRoom.has_value() && room != *placingRoom)
+                {
+                    continue;
+                }
                 for (ActorPlacement actor : piece.actors)
                 {
                     actor.id = std::format("{}_{}", roomName(room), actor.id);
@@ -376,6 +401,154 @@ namespace advanced_platformer
         }
     }
 
+    namespace
+    {
+        struct FocusLayout
+        {
+            RoomLayout layout;
+            std::size_t focus = 0;
+        };
+
+        RoomSlot leafTowards(Cell grid, RoomSide side)
+        {
+            return {
+                .grid = stepTowards(grid, side), .doors = withDoor(RoomDoors{}, oppositeOf(side))};
+        }
+
+        std::vector<FocusLayout> focusLayouts(const RoomPiece& piece, GridSize grid)
+        {
+            const Cell centre{grid.width / 2, grid.height / 2};
+            const RoomSlot focus{.grid = centre, .doors = piece.doors};
+            std::vector<RoomSide> doors;
+            std::ranges::copy_if(
+                AllSides,
+                std::back_inserter(doors),
+                [&](RoomSide side) { return hasDoor(piece.doors, side); });
+            std::vector<FocusLayout> layouts;
+            const auto withLeaves = [&](std::vector<RoomSlot> rooms, RoomSide skipped)
+            {
+                for (const RoomSide side : doors)
+                {
+                    if (side != skipped)
+                    {
+                        rooms.push_back(leafTowards(centre, side));
+                    }
+                }
+                return rooms;
+            };
+            if (piece.role == RoomRole::Start)
+            {
+                for (const RoomSide exit : doors)
+                {
+                    std::vector<RoomSlot> rooms =
+                        withLeaves({focus, leafTowards(centre, exit)}, exit);
+                    layouts.push_back({{.grid = grid, .rooms = std::move(rooms), .exit = 1}, 0});
+                }
+                return layouts;
+            }
+            for (const RoomSide start : doors)
+            {
+                if (piece.role == RoomRole::Exit)
+                {
+                    std::vector<RoomSlot> rooms =
+                        withLeaves({leafTowards(centre, start), focus}, start);
+                    layouts.push_back({{.grid = grid, .rooms = std::move(rooms), .exit = 1}, 1});
+                    continue;
+                }
+                if (doors.size() == 1)
+                {
+                    const Cell startGrid = stepTowards(centre, start);
+                    for (const RoomSide onward : AllSides)
+                    {
+                        if (onward == oppositeOf(start))
+                        {
+                            continue;
+                        }
+                        const RoomSlot startRoom{
+                            .grid = startGrid,
+                            .doors = withDoor(withDoor(RoomDoors{}, oppositeOf(start)), onward)};
+                        layouts.push_back(
+                            {{.grid = grid,
+                              .rooms = {startRoom, focus, leafTowards(startGrid, onward)},
+                              .exit = 2},
+                             1});
+                    }
+                    continue;
+                }
+                for (const RoomSide exit : doors)
+                {
+                    if (exit == start)
+                    {
+                        continue;
+                    }
+                    std::vector<RoomSlot> rooms{
+                        leafTowards(centre, start), focus, leafTowards(centre, exit)};
+                    for (const RoomSide side : doors)
+                    {
+                        if (side != start && side != exit)
+                        {
+                            rooms.push_back(leafTowards(centre, side));
+                        }
+                    }
+                    layouts.push_back({{.grid = grid, .rooms = std::move(rooms), .exit = 2}, 1});
+                }
+            }
+            return layouts;
+        }
+
+        bool everyRoomHasAPiece(const RoomPieces& roomPieces, const FocusLayout& candidate)
+        {
+            const RoomLayout& layout = candidate.layout;
+            for (std::size_t room = 0; room < layout.rooms.size(); ++room)
+            {
+                if (!contains(layout.grid, layout.rooms[room].grid))
+                {
+                    return false;
+                }
+                if (room != candidate.focus && candidatesFor(roomPieces, layout, room).empty())
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        GeneratedLevel generateFocusLevel(
+            const RoomPieces& roomPieces,
+            const std::string& focusPiece,
+            LevelRandom& random)
+        {
+            const auto piece = std::ranges::find(roomPieces.pieces, focusPiece, &RoomPiece::name);
+            if (piece == roomPieces.pieces.end())
+            {
+                throw std::invalid_argument(std::format("no piece is named {}", focusPiece));
+            }
+            std::vector<FocusLayout> layouts = focusLayouts(*piece, roomPieces.run.grid);
+            std::erase_if(
+                layouts,
+                [&](const FocusLayout& candidate)
+                { return !everyRoomHasAPiece(roomPieces, candidate); });
+            if (layouts.empty())
+            {
+                throw std::invalid_argument(
+                    std::format(
+                        "no pieces can lead into {} through its doors and on to an exit",
+                        focusPiece));
+            }
+            const FocusLayout& chosen = layouts[randomBelow(random, layouts.size())];
+            std::vector<RoomChoice> choices;
+            choices.reserve(chosen.layout.rooms.size());
+            for (std::size_t room = 0; room < chosen.layout.rooms.size(); ++room)
+            {
+                choices.push_back(
+                    room == chosen.focus
+                        ? RoomChoice{static_cast<std::size_t>(piece - roomPieces.pieces.begin()), false}
+                        : chooseRoom(roomPieces, chosen.layout, room, random));
+            }
+            return stitchRooms(roomPieces, chosen.layout, choices, chosen.focus);
+        }
+    }
+
     GeneratedLevel generateLevel(
         const RoomPieces& roomPieces,
         int levelNumber,
@@ -383,8 +556,19 @@ namespace advanced_platformer
         std::string_view levelName)
     {
         LevelRandom random{seed};
-        const RoomLayout layout =
-            layoutRooms(roomPieces.run, roomsForLevel(roomPieces.run, levelNumber), random);
+        const int roomCount = roomsForLevel(roomPieces.run, levelNumber);
+        if (roomPieces.run.focusPiece.has_value())
+        {
+            try
+            {
+                return generateFocusLevel(roomPieces, *roomPieces.run.focusPiece, random);
+            }
+            catch (const std::invalid_argument& error)
+            {
+                throw std::invalid_argument(std::format("{}: {}", levelName, error.what()));
+            }
+        }
+        const RoomLayout layout = layoutRooms(roomPieces.run, roomCount, random);
         std::vector<RoomChoice> choices;
         try
         {
@@ -394,7 +578,7 @@ namespace advanced_platformer
         {
             throw std::invalid_argument(std::format("{}: {}", levelName, error.what()));
         }
-        return stitchRooms(roomPieces, layout, choices);
+        return stitchRooms(roomPieces, layout, choices, std::nullopt);
     }
 
     std::uint32_t runLevelSeed(std::uint32_t runSeed, int levelNumber)

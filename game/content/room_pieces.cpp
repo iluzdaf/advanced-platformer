@@ -130,6 +130,7 @@ namespace advanced_platformer
         int maxRooms = 0;
         int mainRoutePercent = 0;
         int sideBranchRooms = 0;
+        std::optional<std::string> focusPiece;
     };
 
     struct RoomPieceCatalogJson
@@ -529,6 +530,7 @@ namespace advanced_platformer
             {
                 failJson(sourceName, "run.sideBranchRooms", "expected at least 1 room");
             }
+            run.focusPiece = json.focusPiece;
             return run;
         }
 
@@ -581,6 +583,13 @@ namespace advanced_platformer
                 RoomPiece piece = pieceFrom(source, result.roomSize);
                 validatePieceMap(piece, result, source.sourceName, "map");
                 result.pieces.push_back(std::move(piece));
+            }
+            if (result.run.focusPiece.has_value() &&
+                std::ranges::none_of(
+                    result.pieces,
+                    [&](const RoomPiece& piece) { return piece.name == *result.run.focusPiece; }))
+            {
+                failJson(sourceName, "run.focusPiece", "expected the name of a piece");
             }
             return result;
         }

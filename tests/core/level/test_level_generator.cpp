@@ -272,3 +272,98 @@ TEST_CASE("Level seeds follow from the run seed", "[app][content][generation]")
     REQUIRE(advanced_platformer::nextRunSeed(5) == advanced_platformer::nextRunSeed(5));
     REQUIRE(advanced_platformer::nextRunSeed(5) != 5);
 }
+
+namespace
+{
+    RoomPieces focusCatalog(const std::string& piece)
+    {
+        RoomPieces catalog = fixtureCatalog({5, 1}, 5);
+        catalog.run.focusPiece = piece;
+        return catalog;
+    }
+
+    std::vector<std::string> piecesIn(const GeneratedLevel& level)
+    {
+        std::vector<std::string> pieces;
+        pieces.reserve(level.rooms.size());
+        for (const advanced_platformer::GeneratedRoom& room : level.rooms)
+        {
+            pieces.push_back(room.piece);
+        }
+        return pieces;
+    }
+}
+
+TEST_CASE(
+    "A focus piece's level runs from a start room through the piece to an exit",
+    "[app][content][generation]")
+{
+    const RoomPieces catalog = focusCatalog("hall");
+    std::set<int> exitColumns;
+    for (std::uint32_t seed = 1; seed <= 10; ++seed)
+    {
+        const GeneratedLevel level =
+            advanced_platformer::generateLevel(catalog, 1, seed, "pieces.json");
+        INFO("seed " << seed);
+
+        REQUIRE(piecesIn(level) == std::vector<std::string>{"start_end", "hall", "exit"});
+        REQUIRE(level.mapRows.front().size() == 3 * 7 + 1);
+        REQUIRE(roomWith(level, "hall").origin == Cell{7, 0});
+        exitColumns.insert(roomWith(level, "exit").origin.x);
+    }
+    REQUIRE(exitColumns == std::set<int>{0, 14});
+}
+
+TEST_CASE("Only the focus piece places actors and pickups", "[app][content][generation]")
+{
+    const GeneratedLevel hall =
+        advanced_platformer::generateLevel(focusCatalog("hall"), 1, 3, "pieces.json");
+    REQUIRE(hall.actors.size() == 1);
+    REQUIRE(hall.actors.front().id == "room1_test_guard_1");
+    REQUIRE(hall.pickups.empty());
+
+    const GeneratedLevel start =
+        advanced_platformer::generateLevel(focusCatalog("start"), 1, 3, "pieces.json");
+    REQUIRE(start.rooms.size() == 3);
+    REQUIRE(start.rooms.front().piece == "start");
+    REQUIRE(std::ranges::count(piecesIn(start), "store") == 1);
+    REQUIRE(start.actors.empty());
+    REQUIRE(start.pickups.empty());
+    REQUIRE(start.playerSpawn.y == 4);
+}
+
+TEST_CASE(
+    "A one-door focus piece is entered from a start room that also leads to the exit",
+    "[app][content][generation]")
+{
+    const GeneratedLevel store =
+        advanced_platformer::generateLevel(focusCatalog("store"), 1, 1, "pieces.json");
+    REQUIRE(piecesIn(store) == std::vector<std::string>{"start", "store", "exit"});
+    REQUIRE(roomWith(store, "store").origin == Cell{14, 0});
+    REQUIRE(roomWith(store, "start").origin == Cell{7, 0});
+    REQUIRE(roomWith(store, "exit").origin == Cell{0, 0});
+    REQUIRE(store.pickups.size() == 1);
+
+    const GeneratedLevel exit =
+        advanced_platformer::generateLevel(focusCatalog("exit"), 1, 1, "pieces.json");
+    REQUIRE(piecesIn(exit) == std::vector<std::string>{"start_end", "exit"});
+    REQUIRE(exit.exit.definitionName == "test_door");
+}
+
+TEST_CASE(
+    "A focus level fails to generate when no pieces can lead into the piece",
+    "[app][content][generation]")
+{
+    RoomPieces catalog = focusCatalog("hall");
+    std::erase_if(
+        catalog.pieces,
+        [](const advanced_platformer::RoomPiece& piece) { return piece.name == "start_end"; });
+
+    REQUIRE_THROWS_WITH(
+        advanced_platformer::generateLevel(catalog, 1, 1, "pieces.json"),
+        "pieces.json: no pieces can lead into hall through its doors and on to an exit");
+    catalog.run.focusPiece = "nowhere";
+    REQUIRE_THROWS_WITH(
+        advanced_platformer::generateLevel(catalog, 1, 1, "pieces.json"),
+        "pieces.json: no piece is named nowhere");
+}
