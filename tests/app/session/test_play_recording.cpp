@@ -56,8 +56,7 @@ TEST_CASE(
     }
     REQUIRE(game.levelNumber() == 2);
     advanced_platformer::closePlayRecording(recording, game);
-    REQUIRE(recording.file.has_value());
-    recording.file->close();
+    recording.file.reset();
 
     const std::vector<std::string> lines = recordedLines(path);
     std::filesystem::remove(path);
@@ -83,8 +82,7 @@ TEST_CASE(
         advanced_platformer::recordPlayStep(recording, game, {}, tests::FixedStepSeconds, nullptr);
         advanced_platformer::moveOnFromGivenUpLevel(recording, game, 300.0F);
     }
-    REQUIRE(recording.file.has_value());
-    recording.file->close();
+    recording.file.reset();
 
     const std::vector<std::string> lines = recordedLines(path);
     std::filesystem::remove(path);
@@ -134,7 +132,6 @@ TEST_CASE(
     play.advance(game, fixedStep, {}, profile, &recording);
 
     CHECK(recording.level.level.seconds == 3.0F * tests::FixedStepSeconds);
-    REQUIRE(recording.file.has_value());
-    recording.file->close();
+    recording.file.reset();
     std::filesystem::remove(path);
 }
