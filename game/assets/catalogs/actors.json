@@ -125,6 +125,7 @@
           "projectileLifetime": 0.75,
           "shootDuration": 0.3,
           "recoveryDuration": 0.8,
+          "breaksTiles": true,
           "sprite": { "position": [64, 216], "size": [8, 4] }
         }
       }
