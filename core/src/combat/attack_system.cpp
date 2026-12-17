@@ -16,6 +16,7 @@
 #include "advanced_platformer/combat/combat.hpp"
 #include "advanced_platformer/combat/attack.hpp"
 #include "advanced_platformer/inventory/item.hpp"
+#include "advanced_platformer/inventory/item_id.hpp"
 #include "advanced_platformer/inventory/item_use.hpp"
 #include "advanced_platformer/math/aabb.hpp"
 #include "advanced_platformer/math/validation.hpp"
@@ -36,6 +37,7 @@ namespace advanced_platformer
         Projectile makeProjectile(
             const Actor& actor,
             const RangedWeapon& weapon,
+            std::optional<ItemId> item,
             glm::vec2 direction)
         {
             const glm::vec2 actorCenter = centerOf(actor.body.bounds);
@@ -52,6 +54,7 @@ namespace advanced_platformer
             projectile.damage = weapon.damage;
             projectile.lifetimeRemaining = weapon.projectileLifetime;
             projectile.owner = actor.id;
+            projectile.weapon = item;
             projectile.team = actor.team;
             projectile.sprite = weapon.projectileSprite;
             projectile.breaksTiles = weapon.breaksTiles;
@@ -71,6 +74,7 @@ namespace advanced_platformer
         void beginShot(
             const Actor& actor,
             RangedWeapon& weapon,
+            std::optional<ItemId> item,
             WorldRequests& requests,
             World& world)
         {
@@ -88,7 +92,7 @@ namespace advanced_platformer
                         : spread * (static_cast<float>(pellet) /
                                         static_cast<float>(weapon.projectilesPerShot - 1) -
                                     0.5F);
-                requests.spawnProjectile(makeProjectile(actor, weapon, rotated(aim, angle)));
+                requests.spawnProjectile(makeProjectile(actor, weapon, item, rotated(aim, angle)));
             }
         }
 
@@ -238,6 +242,7 @@ namespace advanced_platformer
             Actor& actor,
             RangedWeapon& weapon,
             bool pressed,
+            std::optional<ItemId> item,
             std::optional<ItemId> ammo,
             World& world,
             WorldRequests& requests,
@@ -250,7 +255,7 @@ namespace advanced_platformer
             }
             else if (weapon.phase == RangedPhase::Ready && pressed && hasAimDirection(actor))
             {
-                beginShot(actor, weapon, requests, world);
+                beginShot(actor, weapon, item, requests, world);
                 if (ammo.has_value() && actor.inventory.has_value())
                 {
                     actor.inventory->remove(*ammo, 1);
@@ -393,6 +398,7 @@ namespace advanced_platformer
                         actor,
                         *weapon,
                         pressed,
+                        slot == AttackSlot::Primary ? actor.equippedWeapon : std::nullopt,
                         ammoSpentBy(world, actor, slot),
                         world,
                         requests,

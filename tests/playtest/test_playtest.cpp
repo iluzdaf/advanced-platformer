@@ -10,7 +10,9 @@
 #include <string>
 #include <vector>
 
+#include "content/actor_definition.hpp"
 #include "content/game_content.hpp"
+#include "content/item_catalog.hpp"
 #include "game.hpp"
 #include "advanced_platformer/combat/combat.hpp"
 #include "advanced_platformer/world/tile_map.hpp"
@@ -240,6 +242,40 @@ TEST_CASE("A playtest records a hazard that hurts the bot as an interaction")
         }
     }
     CHECK(listed == level.interactions.at("hazardHit"));
+}
+
+TEST_CASE("A playtest counts each weapon's shots and the hits it lands")
+{
+    advanced_platformer::GameContent content = tests::fixtureContent();
+    content.gameCatalogs.items = advanced_platformer::parseItemCatalog(
+        R"({"items": {
+            "gun": {"name": "Pistol", "icon": {"position": [0, 0], "size": [8, 8]},
+                    "maximumStack": 1, "weapon": {"ammo": "rounds", "ranged": {}}},
+            "rounds": {"name": "Ammo", "icon": {"position": [8, 0], "size": [8, 8]},
+                       "maximumStack": 24}}})",
+        "weapon fixture");
+    advanced_platformer::ActorDefinition& player =
+        content.gameCatalogs.actors.definitions.at(content.gameCatalogs.actors.player);
+    player.startingItems = {{.item = "gun", .quantity = 1}, {.item = "rounds", .quantity = 24}};
+    advanced_platformer::ActorDefinition& guard =
+        content.gameCatalogs.actors.definitions.at("test_guard");
+    guard.team = advanced_platformer::Team::Enemy;
+    guard.health = 1;
+    advanced_platformer::Game game = tests::fixtureGame(
+        advanced_platformer::playtestContent(
+            std::move(content), ADVANCED_PLATFORMER_SOURCE_PLAYTEST_ASSETS));
+
+    const std::vector<advanced_platformer::LevelPlaytest> results =
+        advanced_platformer::playtestRun(game, 1, 60.0F, tests::FixedStepSeconds);
+
+    REQUIRE(results.size() == 1);
+    REQUIRE(results.front().weapons.contains("Pistol"));
+    const advanced_platformer::WeaponUse& pistol = results.front().weapons.at("Pistol");
+    CHECK(pistol.shots > 0);
+    CHECK(pistol.hits > 0);
+    CHECK(pistol.hits <= pistol.shots);
+    CHECK(pistol.damage == pistol.hits);
+    CHECK(pistol.kills > 0);
 }
 
 TEST_CASE("A playtest moves on to the next level after a timeout")

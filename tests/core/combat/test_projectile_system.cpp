@@ -9,6 +9,7 @@
 #include "advanced_platformer/actor/lifecycle.hpp"
 #include "advanced_platformer/combat/combat.hpp"
 #include "advanced_platformer/combat/projectile_system.hpp"
+#include "advanced_platformer/inventory/item_id.hpp"
 #include "advanced_platformer/world/tile_map.hpp"
 #include "advanced_platformer/world/world.hpp"
 #include "advanced_platformer/world/world_requests.hpp"
@@ -115,6 +116,29 @@ TEST_CASE(
     REQUIRE(world.projectiles().empty());
     REQUIRE(world.projectileBursts().size() == 1);
     REQUIRE(world.projectileBursts().front().center == glm::vec2{95.0F, 5.0F});
+}
+
+TEST_CASE("An actor hit by a weapon's projectile remembers the weapon", "[combat][projectile]")
+{
+    constexpr advanced_platformer::ItemId Weapon = 7;
+    advanced_platformer::World world;
+    const advanced_platformer::ActorId shooter =
+        world.addActor(makeActor({0.0F, 20.0F}, advanced_platformer::Team::Player));
+    const advanced_platformer::ActorId target =
+        world.addActor(makeActor({30.0F, 0.0F}, advanced_platformer::Team::Enemy));
+    advanced_platformer::Projectile projectile = makeProjectile();
+    projectile.owner = shooter;
+    projectile.weapon = Weapon;
+    world.addProjectile(projectile);
+    advanced_platformer::WorldRequests requests;
+
+    advanced_platformer::TileMap map = emptyMap();
+    advanced_platformer::updateProjectiles(map, world, requests, 0.5F);
+    advanced_platformer::updateLifeState(world, requests, 0.0F);
+    advanced_platformer::applyWorldRequests(world, requests);
+
+    REQUIRE(tests::actor(world, target).lastDamageSource == shooter);
+    REQUIRE(tests::actor(world, target).lastDamageWeapon == Weapon);
 }
 
 TEST_CASE("A solid tile stops a projectile before an actor", "[combat][projectile]")

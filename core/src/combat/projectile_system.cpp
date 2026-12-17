@@ -116,7 +116,12 @@ namespace advanced_platformer
             ProjectileHit hit = findEarliestHit(map, world, projectile, start, end);
             while (projectile.pierces && hit.actor.has_value())
             {
-                requests.damage(*hit.actor, projectile.damage, std::nullopt, projectile.owner);
+                requests.damage(
+                    *hit.actor,
+                    projectile.damage,
+                    std::nullopt,
+                    projectile.owner,
+                    projectile.weapon);
                 projectile.piercedActors.push_back(*hit.actor);
                 hit = findEarliestHit(map, world, projectile, start, end);
             }
@@ -125,7 +130,12 @@ namespace advanced_platformer
 
             if (hit.actor.has_value())
             {
-                requests.damage(*hit.actor, projectile.damage, std::nullopt, projectile.owner);
+                requests.damage(
+                    *hit.actor,
+                    projectile.damage,
+                    std::nullopt,
+                    projectile.owner,
+                    projectile.weapon);
             }
             if (hit.tile.has_value() && projectile.breaksTiles)
             {

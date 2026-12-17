@@ -4,12 +4,11 @@
 #include <string>
 
 #include "advanced_platformer/combat/combat.hpp"
+#include "advanced_platformer/inventory/item_id.hpp"
 #include "advanced_platformer/render/sprite.hpp"
 
 namespace advanced_platformer
 {
-    using ItemId = int;
-
     enum class ItemEffect
     {
         None,

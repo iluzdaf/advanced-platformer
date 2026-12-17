@@ -33,6 +33,7 @@
 #include "lua_script_diagnostic.hpp"
 #include "advanced_platformer/actor/actor.hpp"
 #include "advanced_platformer/actor/actor_id.hpp"
+#include "advanced_platformer/inventory/item_id.hpp"
 #include "advanced_platformer/level/level_generator.hpp"
 #include "advanced_platformer/math/aabb.hpp"
 #include "advanced_platformer/math/coordinates.hpp"
@@ -71,6 +72,7 @@ namespace advanced_platformer
         std::vector<PacingSample> pacing;
         std::map<std::string, std::map<std::string, NpcStateVisits>> npcStates;
         std::map<std::string, int> interactions;
+        std::map<std::string, WeaponUse> weapons;
     };
 
     namespace
@@ -140,6 +142,8 @@ namespace advanced_platformer
             std::map<std::uint32_t, ActorHurt> hurt;
             std::vector<Interaction> interactionsSinceSample;
             int breakableTiles = 0;
+            std::optional<ItemId> equipped;
+            int ammo = 0;
         };
 
         const Actor& playerOf(const GameLevel& level)
@@ -441,6 +445,17 @@ namespace advanced_platformer
                     const Actor* attacker = actor.lastDamageSource.has_value()
                                                 ? level.world.findActor(*actor.lastDamageSource)
                                                 : nullptr;
+                    if (attacker != nullptr && attacker->id == playerId && actor.id != playerId)
+                    {
+                        WeaponUse& use =
+                            result.weapons
+                                [actor.lastDamageWeapon.has_value()
+                                     ? level.world.itemDefinition(*actor.lastDamageWeapon).name
+                                     : "melee"];
+                        ++use.hits;
+                        use.damage += state.health - actor.health->current;
+                        use.kills += actor.health->current == 0 ? 1 : 0;
+                    }
                     if (attacker != nullptr)
                     {
                         state.hitByActorAt = now;
@@ -497,6 +512,33 @@ namespace advanced_platformer
             watch.breakableTiles = left;
         }
 
+        int ammoOf(const GameLevel& level, const Actor& player, std::optional<ItemId> weapon)
+        {
+            if (!weapon.has_value() || !player.inventory.has_value())
+            {
+                return 0;
+            }
+            const std::optional<ItemId> ammo = level.world.itemDefinition(*weapon).ammo;
+            return ammo.has_value() ? player.inventory->count(*ammo) : 0;
+        }
+
+        void observeShots(
+            PlaytestWatch& watch,
+            const GameLevel& level,
+            const Actor& player,
+            LevelPlaytest& result)
+        {
+            const int ammo = ammoOf(level, player, player.equippedWeapon);
+            if (player.equippedWeapon.has_value() && player.equippedWeapon == watch.equipped &&
+                ammo < watch.ammo)
+            {
+                result.weapons[level.world.itemDefinition(*player.equippedWeapon).name].shots +=
+                    watch.ammo - ammo;
+            }
+            watch.equipped = player.equippedWeapon;
+            watch.ammo = ammo;
+        }
+
         void observeStep(
             PlaytestWatch& watch,
             const GameLevel& level,
@@ -514,6 +556,7 @@ namespace advanced_platformer
                 watch.damageSinceSample += watch.lastHealth - health;
             }
             watch.lastHealth = health;
+            observeShots(watch, level, player, result);
             observeNotices(watch, level, player);
             observeStates(watch, level, player, stepSeconds, result);
             observeHurt(watch, level, static_cast<float>(watch.steps) * stepSeconds, result);
@@ -843,7 +886,8 @@ namespace advanced_platformer
             .map = level.map,
             .pacing = level.pacing,
             .npcStates = level.npcStates,
-            .interactions = level.interactions};
+            .interactions = level.interactions,
+            .weapons = level.weapons};
         std::string text;
         if (const auto error = glz::write_json(json, text))
         {

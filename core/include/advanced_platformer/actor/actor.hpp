@@ -49,6 +49,7 @@ namespace advanced_platformer
         float deathTimeRemaining = 0.0F;
         std::optional<double> lastDamageTimeSeconds;
         std::optional<ActorId> lastDamageSource;
+        std::optional<ItemId> lastDamageWeapon;
 
         std::optional<Sprite> sprite;
         std::optional<Animator> animator;

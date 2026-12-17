@@ -8,6 +8,7 @@
 
 #include "advanced_platformer/actor/actor_id.hpp"
 #include "advanced_platformer/combat/combat.hpp"
+#include "advanced_platformer/inventory/item_id.hpp"
 
 namespace advanced_platformer
 {
@@ -20,7 +21,8 @@ namespace advanced_platformer
             ActorId target,
             int amount,
             std::optional<glm::vec2> knockback = std::nullopt,
-            std::optional<ActorId> source = std::nullopt);
+            std::optional<ActorId> source = std::nullopt,
+            std::optional<ItemId> weapon = std::nullopt);
         void remove(ActorId target);
         void spawnProjectile(Projectile projectile);
         void removeProjectile(std::size_t index);
@@ -38,6 +40,7 @@ namespace advanced_platformer
             int amount = 0;
             std::optional<glm::vec2> knockback;
             std::optional<ActorId> source;
+            std::optional<ItemId> weapon;
         };
 
         struct UseItemRequest
