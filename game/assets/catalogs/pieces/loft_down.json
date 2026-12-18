@@ -30,11 +30,6 @@
   ],
   "pickups": [
     {
-      "id": "coin_cache_1",
-      "definition": "coin_cache",
-      "spawn": [7, 10]
-    },
-    {
       "id": "ammo_1",
       "definition": "ammo",
       "spawn": [6, 10]

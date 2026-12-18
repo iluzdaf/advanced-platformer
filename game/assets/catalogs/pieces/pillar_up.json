@@ -22,12 +22,5 @@
       "definition": "bat",
       "spawn": [15, 2]
     }
-  ],
-  "pickups": [
-    {
-      "id": "coin_pile_1",
-      "definition": "coin_pile",
-      "spawn": [1, 5]
-    }
   ]
 }

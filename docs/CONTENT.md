@@ -146,7 +146,7 @@ loader reads the folder in file-name order.
       "patrol": { "first": [2, 10], "second": [9, 10] }
     }
   ],
-  "pickups": [{ "id": "coin_pile_1", "definition": "coin_pile", "spawn": [12, 10] }]
+  "pickups": [{ "id": "ammo_1", "definition": "ammo", "spawn": [12, 10] }]
 }
 ```
 
