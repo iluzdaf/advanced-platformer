@@ -16,12 +16,5 @@
     "..##.GGG.........##.",
     "########....########"
   ],
-  "playerSpawn": [17, 9],
-  "pickups": [
-    {
-      "id": "coin_pile_1",
-      "definition": "coin_pile",
-      "spawn": [14, 7]
-    }
-  ]
+  "playerSpawn": [17, 9]
 }

@@ -16,13 +16,6 @@
     "####################"
   ],
   "playerSpawn": [9, 10],
-  "pickups": [
-    {
-      "id": "coin_pile_1",
-      "definition": "coin_pile",
-      "spawn": [9, 10]
-    }
-  ],
   "actors": [
     {
       "id": "boar_1",

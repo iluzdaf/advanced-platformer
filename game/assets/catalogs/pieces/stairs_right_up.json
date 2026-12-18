@@ -22,12 +22,5 @@
       "definition": "spider",
       "spawn": [4, 5]
     }
-  ],
-  "pickups": [
-    {
-      "id": "coin_pile_1",
-      "definition": "coin_pile",
-      "spawn": [13, 5]
-    }
   ]
 }

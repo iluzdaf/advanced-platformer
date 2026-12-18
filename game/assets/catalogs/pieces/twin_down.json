@@ -27,12 +27,5 @@
       "definition": "zombie",
       "spawn": [15, 10]
     }
-  ],
-  "pickups": [
-    {
-      "id": "coin_pile_1",
-      "definition": "coin_pile",
-      "spawn": [4, 7]
-    }
   ]
 }

@@ -16,12 +16,5 @@
     "###..............##.",
     "########....########"
   ],
-  "playerSpawn": [3, 10],
-  "pickups": [
-    {
-      "id": "coin_pile_1",
-      "definition": "coin_pile",
-      "spawn": [7, 5]
-    }
-  ]
+  "playerSpawn": [3, 10]
 }

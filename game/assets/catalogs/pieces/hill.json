@@ -24,11 +24,6 @@
   ],
   "pickups": [
     {
-      "id": "coin_pile_1",
-      "definition": "coin_pile",
-      "spawn": [4, 9]
-    },
-    {
       "id": "ammo_1",
       "definition": "ammo",
       "spawn": [16, 10]

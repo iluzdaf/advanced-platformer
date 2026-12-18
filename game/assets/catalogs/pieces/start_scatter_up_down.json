@@ -3,13 +3,6 @@
   "doors": ["up", "down"],
   "mirror": false,
   "playerSpawn": [4, 10],
-  "pickups": [
-    {
-      "id": "coin_pile_1",
-      "definition": "coin_pile",
-      "spawn": [9, 1]
-    }
-  ],
   "map": [
     "########....########",
     "#...GG...........###",
