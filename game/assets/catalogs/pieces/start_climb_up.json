@@ -17,18 +17,6 @@
     "####################"
   ],
   "playerSpawn": [4, 10],
-  "pickups": [
-    {
-      "id": "coin_pile_1",
-      "definition": "coin_pile",
-      "spawn": [6, 10]
-    },
-    {
-      "id": "coin_pile_2",
-      "definition": "coin_pile",
-      "spawn": [3, 6]
-    }
-  ],
   "actors": [
     {
       "id": "zombie_1",

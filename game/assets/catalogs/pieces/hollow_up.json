@@ -16,6 +16,11 @@
     "#..................#",
     "####################"
   ],
-  "actors": [{ "id": "bat_1", "definition": "bat", "spawn": [4, 3] }],
-  "pickups": [{ "id": "coin_pile_1", "definition": "coin_pile", "spawn": [16, 4] }]
+  "actors": [
+    {
+      "id": "bat_1",
+      "definition": "bat",
+      "spawn": [4, 3]
+    }
+  ]
 }
