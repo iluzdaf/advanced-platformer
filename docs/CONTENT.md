@@ -189,6 +189,8 @@ before the next one and nothing above the takeoff. The content tests check this 
 levels built around each piece, and name the piece and the cell the player is trapped in.
 No two NPCs in a piece may spawn within 3 cells of each other, so fights do not start
 clumped; the content tests check this and name the piece and both NPCs.
+Start pieces place no NPCs, so a level never opens with an enemy beside the player;
+the content tests check this and name the piece.
 
 Each room needs a piece of its role with exactly its doors, so the shipped catalog
 covers every door set a room can have; a level that has a room no piece fits fails to

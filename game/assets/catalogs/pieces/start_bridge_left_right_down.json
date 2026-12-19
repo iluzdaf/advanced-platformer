@@ -16,12 +16,5 @@
     "..##............##..",
     "########....########"
   ],
-  "playerSpawn": [2, 9],
-  "actors": [
-    {
-      "id": "spider_1",
-      "definition": "spider",
-      "spawn": [6, 7]
-    }
-  ]
+  "playerSpawn": [2, 9]
 }

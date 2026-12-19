@@ -96,6 +96,19 @@ TEST_CASE(
     }
 }
 
+TEST_CASE("No shipped start room piece places NPCs", "[app][content]")
+{
+    const auto pieces = advanced_platformer::loadRoomPieceCatalog("assets/catalogs/pieces.json");
+    for (const advanced_platformer::RoomPiece& piece : pieces.pieces)
+    {
+        if (piece.role == advanced_platformer::RoomRole::Start)
+        {
+            INFO(piece.name);
+            CHECK(piece.actors.empty());
+        }
+    }
+}
+
 TEST_CASE("Every shipped Lua activity resolves", "[app][content][lua]")
 {
     const advanced_platformer::GameCatalogs catalogs =

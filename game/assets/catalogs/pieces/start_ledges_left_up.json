@@ -3,13 +3,6 @@
   "doors": ["left", "up"],
   "mirror": false,
   "playerSpawn": [4, 10],
-  "actors": [
-    {
-      "id": "bat_dodger_1",
-      "definition": "bat_dodger",
-      "spawn": [11, 4]
-    }
-  ],
   "map": [
     "########....########",
     "#..................#",

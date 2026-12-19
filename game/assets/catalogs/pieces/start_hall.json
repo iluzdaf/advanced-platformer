@@ -15,12 +15,5 @@
     "#...................",
     "####################"
   ],
-  "playerSpawn": [4, 10],
-  "actors": [
-    {
-      "id": "boar_1",
-      "definition": "boar",
-      "spawn": [14, 10]
-    }
-  ]
+  "playerSpawn": [4, 10]
 }
