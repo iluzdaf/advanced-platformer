@@ -46,11 +46,6 @@ cmake --build --preset mac-debug
 ctest --preset mac-debug
 ```
 
-Editors read the code through clangd. The checked-in `.clangd` points clangd at
-`build/mac-debug/compile_commands.json` and holds its shared settings, so VS Code, Neovim
-and any other clangd client behave the same once `mac-debug` is configured. Use a clangd
-from LLVM 23 or newer.
-
 Run the example game:
 
 ```sh
