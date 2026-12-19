@@ -12,6 +12,7 @@
 
 #include "content/game_catalogs.hpp"
 #include "advanced_platformer/level/level_generator.hpp"
+#include "advanced_platformer/level/placements.hpp"
 #include "advanced_platformer/level/room_pieces.hpp"
 #include "advanced_platformer/math/coordinates.hpp"
 #include "content/room_pieces.hpp"
