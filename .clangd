@@ -7,3 +7,7 @@ Diagnostics:
   UnusedIncludes: Strict
   Suppress:
     - "-Wc2y-extensions"
+CompileFlags:
+  CompilationDatabase: build/mac-debug
+Completion:
+  HeaderInsertion: Never

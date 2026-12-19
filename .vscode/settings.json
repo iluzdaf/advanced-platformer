@@ -2,11 +2,7 @@
   "C_Cpp.intelliSenseEngine": "disabled",
   "cmake.useCMakePresets": "always",
   "editor.formatOnSave": true,
-  "clangd.arguments": [
-    "--background-index",
-    "--compile-commands-dir=build/mac-debug",
-    "--header-insertion=never"
-  ],
+  "clangd.arguments": ["--background-index"],
   "[c]": {
     "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd"
   },

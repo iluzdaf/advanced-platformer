@@ -3,7 +3,7 @@
 /CMakeUserPresets.json
 /.vs/
 /out/
-/.DS_Store
+.DS_Store
 /.ruff_cache/
 __pycache__/
 *.py[cod]
