@@ -776,6 +776,7 @@ replacement and gameplay control remain later integration work.
 | `noticed`       | Each NPC that started targeting the bot since the last sample, with `npc` and its distance in `cells`                 |
 | `collected`     | The item name of each pickup collected since the last sample                                                          |
 | `interactions`  | Each interaction since the last sample: `kind`, the `actor` it happened to and what it was `by` (see below)           |
+| `botStates`     | The bot's machine states since the last sample, in the order it entered them                                          |
 | `piece`         | The piece of the room the player stands in                                                                            |
 | `cell`          | The cell the player's feet are in, as `[x, y]`                                                                        |
 

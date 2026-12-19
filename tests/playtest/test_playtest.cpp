@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <utility>
 #include <string>
 #include <vector>
@@ -126,6 +127,37 @@ TEST_CASE("A playtest names each pickup the bot collects")
         }
     }
     CHECK(named == results.front().pickupsCollected);
+}
+
+TEST_CASE("A playtest names the bot's states in every pacing sample")
+{
+    advanced_platformer::GameContent content = tests::fixtureContent();
+    content.gameCatalogs.actors.definitions.at("test_guard").team =
+        advanced_platformer::Team::Enemy;
+    advanced_platformer::Game game = tests::fixtureGame(
+        advanced_platformer::playtestContent(
+            std::move(content), ADVANCED_PLATFORMER_SOURCE_PLAYTEST_ASSETS));
+
+    const std::vector<advanced_platformer::LevelPlaytest> results =
+        advanced_platformer::playtestRun(game, 1, 60.0F, tests::FixedStepSeconds);
+
+    REQUIRE(results.size() == 1);
+    REQUIRE_FALSE(results.front().pacing.empty());
+    std::set<std::string> named;
+    for (const advanced_platformer::PacingSample& sample : results.front().pacing)
+    {
+        CHECK_FALSE(sample.botStates.empty());
+        for (std::size_t index = 1; index < sample.botStates.size(); ++index)
+        {
+            CHECK(sample.botStates[index] != sample.botStates[index - 1]);
+        }
+        named.insert(sample.botStates.begin(), sample.botStates.end());
+    }
+    for (const auto& [state, damage] : results.front().damageByBotState)
+    {
+        CHECK(named.contains(state));
+    }
+    CHECK_FALSE(named.contains("none"));
 }
 
 TEST_CASE("A playtest records each NPC that starts targeting the bot")
@@ -387,6 +419,7 @@ TEST_CASE("A level playtest is written as one JSON line")
               .noticed = {{.npc = "rat", .cells = 2.5F}},
               .collected = {"Health potion"},
               .interactions = {{.kind = "hitIntoHazard", .actor = "player", .by = "hazard"}},
+              .botStates = {"explore", "dodge"},
               .piece = "den",
               .cell = {5, 6}}},
         .npcStates = {{"rat", {{"chase", {.visits = 2, .seconds = 1.5F, .reach = 3.0F}}}}},
@@ -405,7 +438,8 @@ TEST_CASE("A level playtest is written as one JSON line")
             R"("pacing":[{"seconds":0.5,"health":3,"damage":1,"npcsNear":2,"npcsTargeting":1,)"
             R"("npcs":[{"npc":"rat","state":"chase","right":-1.5,"above":2}],)"
             R"("noticed":[{"npc":"rat","cells":2.5}],"collected":["Health potion"],)"
-            R"("interactions":[{"kind":"hitIntoHazard","actor":"player","by":"hazard"}],"piece":"den",)"
+            R"("interactions":[{"kind":"hitIntoHazard","actor":"player","by":"hazard"}],)"
+            R"("botStates":["explore","dodge"],"piece":"den",)"
             R"("cell":[5,6]}])") != std::string::npos);
     CHECK(
         text.find(R"("npcStates":{"rat":{"chase":{"visits":2,"seconds":1.5,"reach":3}}})") !=

@@ -60,6 +60,7 @@ namespace advanced_platformer
         std::vector<NpcNotice> noticed;
         std::vector<std::string> collected;
         std::vector<Interaction> interactions;
+        std::vector<std::string> botStates;
         std::string piece;
         Cell cell;
     };
