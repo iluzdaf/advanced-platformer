@@ -141,6 +141,7 @@ namespace advanced_platformer
             std::map<std::uint32_t, StateVisit> stateVisits;
             std::map<std::uint32_t, ActorHurt> hurt;
             std::vector<Interaction> interactionsSinceSample;
+            std::vector<std::string> botStatesSinceSample;
             int breakableTiles = 0;
             std::optional<ItemId> equipped;
             int ammo = 0;
@@ -539,6 +540,14 @@ namespace advanced_platformer
             watch.ammo = ammo;
         }
 
+        void noteBotState(PlaytestWatch& watch, const std::string& botState)
+        {
+            if (watch.botStatesSinceSample.empty() || watch.botStatesSinceSample.back() != botState)
+            {
+                watch.botStatesSinceSample.push_back(botState);
+            }
+        }
+
         void observeStep(
             PlaytestWatch& watch,
             const GameLevel& level,
@@ -548,6 +557,7 @@ namespace advanced_platformer
         {
             const Actor& player = playerOf(level);
             const int health = healthOf(player);
+            noteBotState(watch, botState);
             if (health < watch.lastHealth)
             {
                 result.damageByNearestNpc[nearestNpcName(level, player)] +=
@@ -612,6 +622,7 @@ namespace advanced_platformer
             sample.collected = std::exchange(watch.collectedSinceSample, {});
             observeBrokenTiles(watch, level, result);
             sample.interactions = std::exchange(watch.interactionsSinceSample, {});
+            sample.botStates = std::exchange(watch.botStatesSinceSample, {});
             result.pacing.push_back(std::move(sample));
         }
     }
@@ -705,6 +716,7 @@ namespace advanced_platformer
             last.noticed = std::move(watch.noticedSinceSample);
             last.collected = std::move(watch.collectedSinceSample);
             last.interactions = std::move(watch.interactionsSinceSample);
+            last.botStates = std::move(watch.botStatesSinceSample);
             result.pacing.push_back(std::move(last));
             closeStateVisits(watch, tileSize, result);
             return result;
@@ -732,6 +744,7 @@ namespace advanced_platformer
         result.seconds += stepSeconds;
         ++watch.steps;
         state.sampledThisStep = false;
+        noteBotState(watch, botState);
 
         if (game.runSeed() != state.runSeed)
         {
