@@ -1,8 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include <glm/vec2.hpp>
@@ -105,6 +108,31 @@ TEST_CASE("No shipped start room piece places NPCs", "[app][content]")
         {
             INFO(piece.name);
             CHECK(piece.actors.empty());
+        }
+    }
+}
+
+TEST_CASE(
+    "A weapon the player does not start with lies only in a shipped room piece with one door",
+    "[app][content]")
+{
+    const advanced_platformer::GameCatalogs catalogs =
+        advanced_platformer::loadGameCatalogs("assets/catalogs");
+    const auto& starting = catalogs.actors.definitions.at(catalogs.actors.player).startingItems;
+    for (const advanced_platformer::RoomPiece& piece : catalogs.pieces.pieces)
+    {
+        for (const advanced_platformer::PickupPlacement& pickup : piece.pickups)
+        {
+            const std::string& item = catalogs.pickups.at(pickup.definitionName).stack.item;
+            const bool startsWithIt = std::ranges::any_of(
+                starting,
+                [&item](const advanced_platformer::NamedItemStack& stack)
+                { return stack.item == item; });
+            if (catalogs.items.definitions.at(item).weapon.has_value() && !startsWithIt)
+            {
+                INFO(piece.name << ": " << pickup.id);
+                CHECK(std::popcount(piece.doors.bits) == 1);
+            }
         }
     }
 }

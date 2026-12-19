@@ -27,5 +27,12 @@
       "definition": "zombie",
       "spawn": [15, 10]
     }
+  ],
+  "pickups": [
+    {
+      "id": "sniper_1",
+      "definition": "sniper",
+      "spawn": [4, 10]
+    }
   ]
 }

@@ -201,6 +201,34 @@ local function wantedGun(memory, snapshot)
     return nearest
 end
 
+local function newGun(memory, snapshot)
+    local skipped = memory.skippedGuns or {}
+    local nearest, nearestDistance
+    for _, pickup in ipairs(snapshot.pickups) do
+        local item = pickup.item
+        local gun = item == PistolItem or item == ShotgunItem or item == SniperItem
+        if
+            gun
+            and (snapshot.carried[item] or 0) == 0
+            and pickup.breakableBelow == nil
+            and not skipped[tostring(pickup.feet)]
+        then
+            local distance = snapshot.feet:distance(pickup.feet)
+            if nearestDistance == nil or distance < nearestDistance then
+                nearest, nearestDistance = pickup.feet, distance
+            end
+        end
+    end
+    return nearest
+end
+
+local function gunToFetch(memory, snapshot)
+    if firstLoaded(snapshot) == nil then
+        return wantedGun(memory, snapshot)
+    end
+    return newGun(memory, snapshot)
+end
+
 local function stillWanted(memory, snapshot, feet)
     if feet == nil or (memory.skippedGuns or {})[tostring(feet)] then
         return false
@@ -397,7 +425,7 @@ return {
         end,
 
         gunWanted = function(memory, snapshot)
-            return firstLoaded(snapshot) == nil and wantedGun(memory, snapshot) ~= nil
+            return gunToFetch(memory, snapshot) ~= nil
         end,
 
         weaponBetter = function(_, snapshot)
@@ -534,7 +562,8 @@ return {
         arm = {
             description = "Entered while gunWanted: with no loaded gun, route to the nearest "
                 .. "gun, carried or not since a carried gun's pickup gives its ammo, or "
-                .. "ammo when it carries a gun, in a room it has entered, keeping that "
+                .. "ammo when it carries a gun; with a loaded gun, route to the nearest gun "
+                .. "it does not carry yet; either in a room it has entered, keeping that "
                 .. "pickup as the goal while it is still there, doing the same "
                 .. "on the way as travel. A pickup the "
                 .. "route finds unreachable, or not taken within ArmSecondsLimit, is "
@@ -545,7 +574,7 @@ return {
                     memory.armLevel = level
                     memory.skippedGuns = {}
                 end
-                local gun = wantedGun(memory, snapshot)
+                local gun = gunToFetch(memory, snapshot)
                 if gun ~= nil and stillWanted(memory, snapshot, memory.armTarget) then
                     gun = memory.armTarget
                 end
