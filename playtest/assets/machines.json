@@ -11,7 +11,8 @@
         { "name": "keepAway", "does": { "script": "bot", "activity": "keepAway" } },
         { "name": "heal", "does": { "script": "bot", "activity": "heal" } },
         { "name": "unstick", "does": { "script": "bot", "activity": "unstick" } },
-        { "name": "switchWeapon", "does": { "script": "bot", "activity": "switchWeapon" } }
+        { "name": "switchWeapon", "does": { "script": "bot", "activity": "switchWeapon" } },
+        { "name": "arm", "does": { "script": "bot", "activity": "arm" } }
       ],
       "transitions": [
         {
@@ -24,7 +25,8 @@
             "dodge",
             "keepAway",
             "heal",
-            "unstick"
+            "unstick",
+            "arm"
           ],
           "to": "switchWeapon",
           "when": { "weaponBetter": true }
@@ -39,7 +41,8 @@
             "keepAway",
             "heal",
             "unstick",
-            "switchWeapon"
+            "switchWeapon",
+            "arm"
           ],
           "to": "kite",
           "when": { "targetClosingIn": true }
@@ -54,7 +57,8 @@
             "keepAway",
             "heal",
             "unstick",
-            "switchWeapon"
+            "switchWeapon",
+            "arm"
           ],
           "to": "hold",
           "when": { "targetClosingIn": false, "nonRatInRange": true }
@@ -69,7 +73,8 @@
             "keepAway",
             "heal",
             "unstick",
-            "switchWeapon"
+            "switchWeapon",
+            "arm"
           ],
           "to": "dodge",
           "when": { "targetClosingIn": false, "nonRatInRange": false, "batDiving": true }
@@ -84,7 +89,8 @@
             "dodge",
             "heal",
             "unstick",
-            "switchWeapon"
+            "switchWeapon",
+            "arm"
           ],
           "to": "keepAway",
           "when": {
@@ -104,7 +110,8 @@
             "dodge",
             "keepAway",
             "heal",
-            "switchWeapon"
+            "switchWeapon",
+            "arm"
           ],
           "to": "unstick",
           "when": {
@@ -124,8 +131,32 @@
             "hold",
             "dodge",
             "keepAway",
+            "heal",
             "unstick",
             "switchWeapon"
+          ],
+          "to": "arm",
+          "when": {
+            "targetClosingIn": false,
+            "nonRatInRange": false,
+            "batDiving": false,
+            "spiderNear": false,
+            "noProgress": false,
+            "gunWanted": true
+          }
+        },
+        {
+          "from": [
+            "explore",
+            "travel",
+            "loot",
+            "kite",
+            "hold",
+            "dodge",
+            "keepAway",
+            "unstick",
+            "switchWeapon",
+            "arm"
           ],
           "to": "heal",
           "when": {
@@ -134,7 +165,8 @@
             "batDiving": false,
             "spiderNear": false,
             "potionNeeded": true,
-            "noProgress": false
+            "noProgress": false,
+            "gunWanted": false
           }
         },
         {
@@ -147,7 +179,8 @@
             "keepAway",
             "heal",
             "unstick",
-            "switchWeapon"
+            "switchWeapon",
+            "arm"
           ],
           "to": "loot",
           "when": {
@@ -157,7 +190,8 @@
             "spiderNear": false,
             "freedLootNearby": true,
             "potionNeeded": false,
-            "noProgress": false
+            "noProgress": false,
+            "gunWanted": false
           }
         },
         {
@@ -170,7 +204,8 @@
             "keepAway",
             "heal",
             "unstick",
-            "switchWeapon"
+            "switchWeapon",
+            "arm"
           ],
           "to": "explore",
           "when": {
@@ -181,7 +216,8 @@
             "freedLootNearby": false,
             "potionNeeded": false,
             "noProgress": false,
-            "exitKnown": false
+            "exitKnown": false,
+            "gunWanted": false
           }
         },
         {
@@ -194,7 +230,8 @@
             "keepAway",
             "heal",
             "unstick",
-            "switchWeapon"
+            "switchWeapon",
+            "arm"
           ],
           "to": "travel",
           "when": {
@@ -205,7 +242,8 @@
             "freedLootNearby": false,
             "potionNeeded": false,
             "noProgress": false,
-            "exitKnown": true
+            "exitKnown": true,
+            "gunWanted": false
           }
         }
       ]

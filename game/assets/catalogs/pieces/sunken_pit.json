@@ -26,12 +26,5 @@
       "definition": "bat",
       "spawn": [9, 4]
     }
-  ],
-  "pickups": [
-    {
-      "id": "sniper_1",
-      "definition": "sniper",
-      "spawn": [17, 8]
-    }
   ]
 }

@@ -1,6 +1,8 @@
-local HoverHeight = 40.0
+local HoverHeight = 72.0
 local HoverSide = 16.0
 local HoverArrival = 10.0
+local SwingSeconds = 1.2
+local SwingShare = 0.8
 
 local function targetOf(snapshot)
     return snapshot.targetCenter or snapshot.lastKnownTargetFeet
@@ -49,13 +51,20 @@ return {
         },
 
         dive = {
-            description = "Entered once perched: dive straight at the target, attacking, until "
-                .. "below it or the dive time is up.",
+            description = "Entered once perched: dive at the target in a weave, swinging about a "
+                .. "tile to each side every 1.2 s, attacking, until below it or 1.4 s are up.",
             update = function(_, snapshot)
                 local target = targetOf(snapshot)
+                local forward = unit(target - snapshot.center)
+                local swing = math.cos(2 * math.pi * snapshot.stateElapsed / SwingSeconds)
+                    * SwingShare
+                local ahead = math.sqrt(1 - SwingShare * SwingShare)
                 return {
                     clearRoute = true,
-                    direction = unit(target - snapshot.center),
+                    direction = {
+                        x = forward.x * ahead - forward.y * swing,
+                        y = forward.y * ahead + forward.x * swing,
+                    },
                     aimAt = target,
                     primaryAttackPressed = true,
                 }
