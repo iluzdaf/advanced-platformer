@@ -67,7 +67,7 @@ always gives the same levels. The `run` block of [`pieces.json`](#room-pieces) s
 the levels grow:
 
 ```json
-"run": { "firstRooms": 6, "roomsPerLevel": 3, "maxRooms": 18, "mainRoutePercent": 60, "sideBranchRooms": 2 }
+"run": { "firstRooms": 6, "roomsPerLevel": 3, "maxRooms": 18, "mainRoutePercent": 60, "sideBranchRooms": 2, "loops": 1 }
 ```
 
 | Field              | Required | Meaning                                                                                                |
@@ -77,14 +77,19 @@ the levels grow:
 | `maxRooms`         | Yes      | The most rooms a level has, from 2 up to the number of slots.                                          |
 | `mainRoutePercent` | Yes      | The share of a level's rooms on the main route from the start to the exit, 1 to 100. At least 2 rooms. |
 | `sideBranchRooms`  | Yes      | The most rooms a side branch runs away from the main route. At least 1.                                |
+| `loops`            | No       | How many loops each level closes between its branches. Defaults to 0.                                  |
 | `grid`             | No       | The grid of room slots, `[columns, rows]`. Defaults to `[9, 7]`.                                       |
 | `focusPiece`       | No       | The name of one piece that every level is built around instead. See [Focus piece](#focus-piece).       |
 
 The rooms grow from the centre slot of the grid, each new room opening off one room
-already placed and touching no other, so they form branching corridors without loops.
+already placed and touching no other, so they form branching corridors.
 The start is the centre room. The main route grows first, one room after another, and
 its last room is the exit. The other rooms then grow as side branches off any room but
-the exit, none more than `sideBranchRooms` rooms from the main route. A seed whose exit
+the exit, none more than `sideBranchRooms` rooms from the main route. Each of the run's
+`loops` then adds one last room in an empty slot that touches exactly two rooms, with a
+door to both, so the player can walk round instead of back. Neither is
+the exit or a side branch's dead end, so the exit keeps its one door. The added rooms
+count towards the level's rooms. A seed whose exit
 the player cannot reach is skipped for the next one, up to 100 seeds, and the level
 keeps the seed it settled on. A hot reload keeps that seed, and an edit
 that cuts off its exit is rejected like any other failed reload.
@@ -121,7 +126,8 @@ loader reads the folder in file-name order.
     "roomsPerLevel": 3,
     "maxRooms": 18,
     "mainRoutePercent": 60,
-    "sideBranchRooms": 2
+    "sideBranchRooms": 2,
+    "loops": 1
   },
   "tileLegend": { ".": "empty", "#": "stone" }
 }

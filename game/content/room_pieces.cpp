@@ -130,6 +130,7 @@ namespace advanced_platformer
         int maxRooms = 0;
         int mainRoutePercent = 0;
         int sideBranchRooms = 0;
+        std::optional<int> loops;
         std::optional<std::string> focusPiece;
     };
 
@@ -529,6 +530,11 @@ namespace advanced_platformer
             if (run.sideBranchRooms < 1)
             {
                 failJson(sourceName, "run.sideBranchRooms", "expected at least 1 room");
+            }
+            run.loops = json.loops.value_or(0);
+            if (run.loops < 0)
+            {
+                failJson(sourceName, "run.loops", "expected zero or more loops");
             }
             run.focusPiece = json.focusPiece;
             return run;

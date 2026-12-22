@@ -5,7 +5,8 @@
     "roomsPerLevel": 3,
     "maxRooms": 18,
     "mainRoutePercent": 60,
-    "sideBranchRooms": 2
+    "sideBranchRooms": 2,
+    "loops": 1
   },
   "tileLegend": {
     ".": "empty",

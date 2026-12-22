@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -160,10 +161,94 @@ namespace advanced_platformer
             return true;
         }
 
+        std::vector<RoomSide> sidesWithRooms(const std::vector<RoomSlot>& rooms, Cell grid)
+        {
+            std::vector<RoomSide> sides;
+            std::ranges::copy_if(
+                AllSides,
+                std::back_inserter(sides),
+                [&](RoomSide side) { return roomAt(rooms, stepTowards(grid, side)); });
+            return sides;
+        }
+
+        std::vector<RoomSlot>::iterator roomTowards(
+            std::vector<RoomSlot>& rooms,
+            Cell grid,
+            RoomSide side)
+        {
+            return std::ranges::find(rooms, stepTowards(grid, side), &RoomSlot::grid);
+        }
+
+        bool canCloseLoop(std::vector<RoomSlot>& rooms, Cell grid, std::size_t exit)
+        {
+            if (roomAt(rooms, grid) || placedNeighbours(rooms, grid) != 2)
+            {
+                return false;
+            }
+            return std::ranges::all_of(
+                sidesWithRooms(rooms, grid),
+                [&](RoomSide side)
+                {
+                    const auto room = roomTowards(rooms, grid, side);
+                    const bool start = room == rooms.begin();
+                    return room->grid != rooms[exit].grid &&
+                           (start || std::popcount(room->doors.bits) > 1);
+                });
+        }
+
+        bool closeLoop(
+            GridSize grid,
+            std::vector<RoomSlot>& rooms,
+            std::size_t exit,
+            LevelRandom& random)
+        {
+            std::vector<Cell> closing;
+            for (int row = 0; row < grid.height; ++row)
+            {
+                for (int column = 0; column < grid.width; ++column)
+                {
+                    if (canCloseLoop(rooms, {column, row}, exit))
+                    {
+                        closing.push_back({column, row});
+                    }
+                }
+            }
+            if (closing.empty())
+            {
+                return false;
+            }
+            RoomSlot room{.grid = closing[randomBelow(random, closing.size())]};
+            for (const RoomSide side : sidesWithRooms(rooms, room.grid))
+            {
+                room.doors = withDoor(room.doors, side);
+                const auto neighbour = roomTowards(rooms, room.grid, side);
+                neighbour->doors = withDoor(neighbour->doors, oppositeOf(side));
+            }
+            rooms.push_back(room);
+            return true;
+        }
+
+        bool closeLoops(
+            GridSize grid,
+            std::vector<RoomSlot>& rooms,
+            int loops,
+            std::size_t exit,
+            LevelRandom& random)
+        {
+            for (int loop = 0; loop < loops; ++loop)
+            {
+                if (!closeLoop(grid, rooms, exit, random))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         int mainRouteRooms(const RunSettings& run, int roomCount)
         {
             const int share = ((roomCount * run.mainRoutePercent) + 50) / 100;
-            return std::clamp(share, 2, roomCount);
+            return std::clamp(share, 2, std::max(2, roomCount - run.loops));
         }
 
         RoomLayout layoutRooms(const RunSettings& run, int roomCount, LevelRandom& random)
@@ -186,16 +271,20 @@ namespace advanced_platformer
                     continue;
                 }
                 const std::size_t exit = rooms.size() - 1;
-                if (growSideBranches(grid, rooms, roomCount, run.sideBranchRooms, exit, random))
+                if (growSideBranches(
+                        grid, rooms, roomCount - run.loops, run.sideBranchRooms, exit, random) &&
+                    closeLoops(grid, rooms, run.loops, exit, random))
                 {
                     return {.grid = grid, .rooms = std::move(rooms), .exit = exit};
                 }
             }
             throw std::invalid_argument(
                 std::format(
-                    "Could not grow {} rooms with a {}-room main route in a {} by {} grid",
+                    "Could not grow {} rooms with a {}-room main route and {} closed loops "
+                    "in a {} by {} grid",
                     roomCount,
                     routeRooms,
+                    run.loops,
                     grid.width,
                     grid.height));
         }

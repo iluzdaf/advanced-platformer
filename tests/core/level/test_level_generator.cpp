@@ -2,6 +2,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
+#include <bit>
 #include <cstdlib>
 #include <cstddef>
 #include <cstdint>
@@ -195,7 +196,90 @@ TEST_CASE("Side branches grow no longer than the run allows", "[app][content][ge
         advanced_platformer::generateLevel(fixtureCatalog({9, 1}, 7, 50, 3), 1, 1, "pieces.json"));
     REQUIRE_THROWS_WITH(
         advanced_platformer::generateLevel(fixtureCatalog({9, 1}, 7, 50, 2), 1, 1, "pieces.json"),
-        "Could not grow 7 rooms with a 4-room main route in a 9 by 1 grid");
+        "Could not grow 7 rooms with a 4-room main route and 0 closed loops in a 9 by 1 grid");
+}
+
+namespace
+{
+    std::string pieceNameFor(advanced_platformer::RoomRole role, unsigned doorBits)
+    {
+        return std::format("{}_{}", static_cast<int>(role), doorBits);
+    }
+
+    RoomPieces everyDoorCatalog(int rooms, int loops)
+    {
+        using advanced_platformer::RoomRole;
+        RoomPieces catalog = fixtureCatalog({9, 7}, rooms);
+        catalog.run.loops = loops;
+        const std::vector<advanced_platformer::RoomPiece> shipped = catalog.pieces;
+        catalog.pieces.clear();
+        for (const RoomRole role : {RoomRole::Start, RoomRole::Exit, RoomRole::Corridor})
+        {
+            advanced_platformer::RoomPiece piece =
+                *std::ranges::find(shipped, role, &advanced_platformer::RoomPiece::role);
+            for (unsigned bits = 1; bits < 16; ++bits)
+            {
+                piece.name = pieceNameFor(role, bits);
+                piece.doors.bits = static_cast<std::uint8_t>(bits);
+                piece.mirror = false;
+                catalog.pieces.push_back(piece);
+            }
+        }
+        return catalog;
+    }
+
+    unsigned doorBitsOf(const advanced_platformer::GeneratedRoom& room)
+    {
+        return static_cast<unsigned>(std::stoi(room.piece.substr(room.piece.find('_') + 1)));
+    }
+
+    int doorsBetweenRooms(const GeneratedLevel& level)
+    {
+        int sides = 0;
+        for (const advanced_platformer::GeneratedRoom& room : level.rooms)
+        {
+            sides += std::popcount(doorBitsOf(room));
+        }
+        return sides / 2;
+    }
+}
+
+TEST_CASE("A level closes as many loops as the run asks for", "[app][content][generation]")
+{
+    constexpr int Rooms = 12;
+    for (const int loops : {0, 1, 2})
+    {
+        const RoomPieces catalog = everyDoorCatalog(Rooms, loops);
+        for (std::uint32_t seed = 1; seed <= 20; ++seed)
+        {
+            const GeneratedLevel level =
+                advanced_platformer::generateLevel(catalog, 1, seed, "pieces.json");
+            INFO("loops " << loops << ", seed " << seed);
+
+            REQUIRE(level.rooms.size() == Rooms);
+            REQUIRE(doorsBetweenRooms(level) == Rooms - 1 + loops);
+        }
+    }
+}
+
+TEST_CASE("A loop never opens a second door into the exit", "[app][content][generation]")
+{
+    const RoomPieces catalog = everyDoorCatalog(6, 1);
+    const std::string exitPrefix =
+        std::format("{}_", static_cast<int>(advanced_platformer::RoomRole::Exit));
+    for (std::uint32_t seed = 1; seed <= 50; ++seed)
+    {
+        const GeneratedLevel level =
+            advanced_platformer::generateLevel(catalog, 1, seed, "pieces.json");
+        INFO("seed " << seed);
+
+        const auto exit = std::ranges::find_if(
+            level.rooms,
+            [&](const advanced_platformer::GeneratedRoom& room)
+            { return room.piece.starts_with(exitPrefix); });
+        REQUIRE(exit != level.rooms.end());
+        REQUIRE(std::popcount(doorBitsOf(*exit)) == 1);
+    }
 }
 
 TEST_CASE("A mirrored piece flips its placements with its map", "[app][content][generation]")
@@ -236,6 +320,16 @@ TEST_CASE(
     REQUIRE_THROWS_WITH(
         advanced_platformer::generateLevel(catalog, 1, 7, "pieces.json"),
         Catch::Matchers::StartsWith("pieces.json: no corridor, shaft or arena piece has doors "));
+}
+
+TEST_CASE("A level fails to generate when no loop fits its rooms", "[app][content][generation]")
+{
+    RoomPieces catalog = fixtureCatalog({9, 1}, 5);
+    catalog.run.loops = 1;
+
+    REQUIRE_THROWS_WITH(
+        advanced_platformer::generateLevel(catalog, 1, 1, "pieces.json"),
+        "Could not grow 5 rooms with a 3-room main route and 1 closed loops in a 9 by 1 grid");
 }
 
 TEST_CASE("Each level adds rooms until the run's cap", "[app][content][generation]")
