@@ -15,6 +15,8 @@ local DodgeSecondsLimit = 1.5
 local PouncerKind = "spider"
 local PounceKeepAway = 128.0
 local KeepAwaySecondsLimit = 2.0
+local SpiderComingSeconds = 0.5
+local SpiderComingStep = 0.1
 local DoorReplansLimit = 4
 local PushDistance = 48.0
 local LowHealth = 2
@@ -386,6 +388,19 @@ return {
         end,
 
         spiderNear = function(memory, snapshot, step)
+            local center = snapshot.targetKind == PouncerKind and snapshot.targetCenter or nil
+            local last = memory.lastSpiderCenter
+            memory.lastSpiderCenter = center
+            memory.sinceSpiderCame = (memory.sinceSpiderCame or SpiderComingSeconds) + step
+            if
+                center ~= nil
+                and last ~= nil
+                and center:distance(last) < CellSize
+                and last:distance(snapshot.center) - center:distance(snapshot.center)
+                    > SpiderComingStep
+            then
+                memory.sinceSpiderCame = 0
+            end
             local distance = targetDistance(snapshot)
             if
                 not (
@@ -394,6 +409,7 @@ return {
                     and distance ~= nil
                     and distance <= PounceKeepAway
                     and firstLoaded(snapshot) ~= nil
+                    and memory.sinceSpiderCame < SpiderComingSeconds
                 )
             then
                 memory.keepAwaySeconds = 0
@@ -677,9 +693,10 @@ return {
 
         keepAway = {
             description = "Entered while spiderNear: while carrying a loaded gun, back away "
-                .. "from a spider in sight within PounceKeepAway, aiming and firing at it, for "
-                .. "at most KeepAwaySecondsLimit per sighting. With only the bite it is not "
-                .. "entered, so the bot walks on past the spider.",
+                .. "from a spider in sight within PounceKeepAway that came closer in the last "
+                .. "SpiderComingSeconds, aiming and firing at it, for at most "
+                .. "KeepAwaySecondsLimit per approach. With only the bite, or while the spider "
+                .. "stays put, it is not entered, so the bot walks on past the spider.",
             update = function(_, snapshot, step, memory)
                 memory.keepAwaySeconds = (memory.keepAwaySeconds or 0) + step
                 return drinkWhenLow(snapshot, backAway(snapshot))
