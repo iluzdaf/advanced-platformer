@@ -128,9 +128,9 @@ namespace advanced_platformer
         int firstRooms = 0;
         int roomsPerLevel = 0;
         int maxRooms = 0;
-        int mainRoutePercent = 0;
-        int sideBranchRooms = 0;
-        std::optional<int> loops;
+        std::optional<int> mainRoutePercent;
+        std::optional<int> sideBranchRooms;
+        std::optional<int> roomsPerDeadEnd;
         std::optional<std::string> focusPiece;
     };
 
@@ -489,6 +489,58 @@ namespace advanced_platformer
 
         constexpr std::array<int, 2> DefaultGenerationGrid = {9, 7};
 
+        void routeSettingsFrom(const RunJson& json, RunSettings& run, std::string_view sourceName)
+        {
+            if (json.mainRoutePercent.has_value() || json.sideBranchRooms.has_value())
+            {
+                failJson(
+                    sourceName,
+                    "run.roomsPerDeadEnd",
+                    "cannot be used with mainRoutePercent or sideBranchRooms");
+            }
+            const int roomsPerDeadEnd = json.roomsPerDeadEnd.value_or(0);
+            if (roomsPerDeadEnd < 1)
+            {
+                failJson(sourceName, "run.roomsPerDeadEnd", "expected at least 1 room");
+            }
+            int rooms = run.firstRooms;
+            while (true)
+            {
+                const int routeRooms = routeRoomsIn(rooms, roomsPerDeadEnd);
+                if (routesThrough(routeRooms) == 0)
+                {
+                    failJson(
+                        sourceName,
+                        "run.roomsPerDeadEnd",
+                        std::format(
+                            "a level of {} rooms leaves {} for its routes; expected 4, 6, or 8 or "
+                            "more",
+                            rooms,
+                            routeRooms));
+                }
+                if (rooms == run.maxRooms || run.roomsPerLevel == 0)
+                {
+                    break;
+                }
+                rooms = std::min(run.maxRooms, rooms + run.roomsPerLevel);
+            }
+            run.roomsPerDeadEnd = roomsPerDeadEnd;
+        }
+
+        void branchSettingsFrom(const RunJson& json, RunSettings& run, std::string_view sourceName)
+        {
+            run.mainRoutePercent = json.mainRoutePercent.value_or(0);
+            run.sideBranchRooms = json.sideBranchRooms.value_or(0);
+            if (run.mainRoutePercent < 1 || run.mainRoutePercent > 100)
+            {
+                failJson(sourceName, "run.mainRoutePercent", "expected 1 to 100");
+            }
+            if (run.sideBranchRooms < 1)
+            {
+                failJson(sourceName, "run.sideBranchRooms", "expected at least 1 room");
+            }
+        }
+
         RunSettings runFrom(const RunJson& json, std::string_view sourceName)
         {
             RunSettings run;
@@ -521,20 +573,13 @@ namespace advanced_platformer
             {
                 failJson(sourceName, "run.roomsPerLevel", "expected zero or more rooms");
             }
-            run.mainRoutePercent = json.mainRoutePercent;
-            run.sideBranchRooms = json.sideBranchRooms;
-            if (run.mainRoutePercent < 1 || run.mainRoutePercent > 100)
+            if (json.roomsPerDeadEnd.has_value())
             {
-                failJson(sourceName, "run.mainRoutePercent", "expected 1 to 100");
+                routeSettingsFrom(json, run, sourceName);
             }
-            if (run.sideBranchRooms < 1)
+            else
             {
-                failJson(sourceName, "run.sideBranchRooms", "expected at least 1 room");
-            }
-            run.loops = json.loops.value_or(0);
-            if (run.loops < 0)
-            {
-                failJson(sourceName, "run.loops", "expected zero or more loops");
+                branchSettingsFrom(json, run, sourceName);
             }
             run.focusPiece = json.focusPiece;
             return run;

@@ -85,27 +85,28 @@ belong to.
 
 ## Presentation and content
 
-| Term                | Meaning                                                                                                                                               |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Render scene        | The list of plain draw commands built from the world each frame, before anything touches OpenGL.                                                      |
-| Internal resolution | The 320 by 180 image the game draws, scaled to fit the window.                                                                                        |
-| Atlas               | The one image every sprite is cut from.                                                                                                               |
-| Cover               | Tiles that block sight but can be walked into, such as grass. Whatever stands in cover is hidden from anyone outside it.                              |
-| Catalog             | A JSON file of named definitions, such as `actors.json` or `items.json`.                                                                              |
-| Definition          | One named entry in a catalog, which levels refer to by name.                                                                                          |
-| Legend              | The part of `pieces.json` that says what each character in a piece's map rows means.                                                                  |
-| Room                | One grid slot of a generated level, with the doors the layout gave it. The generator fills it with a matching piece.                                  |
-| Room piece          | A hand-drawn room with a role and doors on its edges, one file in `pieces/`. A room gets one whose doors match exactly.                               |
-| Room layout         | The grid slots a generated level's rooms fill, the doors between them, and which room is the exit.                                                    |
-| Main route          | The rooms of a room layout from the start to the exit, grown first. The other rooms are side branches off it.                                         |
-| Loop                | A ring of rooms the player can walk round. A last room with doors to two rooms already placed closes it.                                              |
-| Focus piece         | The one piece a run builds every level around when `pieces.json` names it, with only one-door rooms around it.                                        |
-| Generated level     | What the generator hands over: the pieces' map rows stitched into one, the legend, the placements in cells, and each room's piece (`GeneratedLevel`). |
-| Level               | A generated level composed into a map and world with the player in it, ready to play (`GameLevel`).                                                   |
-| Seed                | The number a generated level is built from. The same seed always builds the same level.                                                               |
-| Run                 | Generated levels played one after another from level 1, each with more rooms, until the player dies. See `pieces.json`.                               |
-| Run seed            | The number a run's level seeds follow from. Each defeat starts a new run with the next run seed.                                                      |
-| Defeat              | The player's death timer running out. It stops the world, and the game starts a new run.                                                              |
+| Term                | Meaning                                                                                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Render scene        | The list of plain draw commands built from the world each frame, before anything touches OpenGL.                                                            |
+| Internal resolution | The 320 by 180 image the game draws, scaled to fit the window.                                                                                              |
+| Atlas               | The one image every sprite is cut from.                                                                                                                     |
+| Cover               | Tiles that block sight but can be walked into, such as grass. Whatever stands in cover is hidden from anyone outside it.                                    |
+| Catalog             | A JSON file of named definitions, such as `actors.json` or `items.json`.                                                                                    |
+| Definition          | One named entry in a catalog, which levels refer to by name.                                                                                                |
+| Legend              | The part of `pieces.json` that says what each character in a piece's map rows means.                                                                        |
+| Room                | One grid slot of a generated level, with the doors the layout gave it. The generator fills it with a matching piece.                                        |
+| Room piece          | A hand-drawn room with a role and doors on its edges, one file in `pieces/`. A room gets one whose doors match exactly.                                     |
+| Room layout         | The grid slots a generated level's rooms fill, the doors between them, and which room is the exit.                                                          |
+| Main route          | The rooms of a room layout from the start to the exit, grown first. The other rooms are side branches off it. Only a run without `roomsPerDeadEnd` has one. |
+| Route               | One of the two or three ways from the start to the exit in a run with `roomsPerDeadEnd`. Routes share only the rooms where they split and meet.             |
+| Dead end            | A room with one door that is neither the start nor the exit.                                                                                                |
+| Focus piece         | The one piece a run builds every level around when `pieces.json` names it, with only one-door rooms around it.                                              |
+| Generated level     | What the generator hands over: the pieces' map rows stitched into one, the legend, the placements in cells, and each room's piece (`GeneratedLevel`).       |
+| Level               | A generated level composed into a map and world with the player in it, ready to play (`GameLevel`).                                                         |
+| Seed                | The number a generated level is built from. The same seed always builds the same level.                                                                     |
+| Run                 | Generated levels played one after another from level 1, each with more rooms, until the player dies. See `pieces.json`.                                     |
+| Run seed            | The number a run's level seeds follow from. Each defeat starts a new run with the next run seed.                                                            |
+| Defeat              | The player's death timer running out. It stops the world, and the game starts a new run.                                                                    |
 
 ## Audio
 

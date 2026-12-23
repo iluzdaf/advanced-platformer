@@ -67,31 +67,42 @@ always gives the same levels. The `run` block of [`pieces.json`](#room-pieces) s
 the levels grow:
 
 ```json
-"run": { "firstRooms": 6, "roomsPerLevel": 3, "maxRooms": 18, "mainRoutePercent": 60, "sideBranchRooms": 2, "loops": 1 }
+"run": { "firstRooms": 7, "roomsPerLevel": 3, "maxRooms": 18, "roomsPerDeadEnd": 5 }
 ```
 
-| Field              | Required | Meaning                                                                                                |
-| ------------------ | -------- | ------------------------------------------------------------------------------------------------------ |
-| `firstRooms`       | Yes      | How many rooms level 1 has, from 2 up to `maxRooms`.                                                   |
-| `roomsPerLevel`    | Yes      | How many rooms each later level adds. Zero or more.                                                    |
-| `maxRooms`         | Yes      | The most rooms a level has, from 2 up to the number of slots.                                          |
-| `mainRoutePercent` | Yes      | The share of a level's rooms on the main route from the start to the exit, 1 to 100. At least 2 rooms. |
-| `sideBranchRooms`  | Yes      | The most rooms a side branch runs away from the main route. At least 1.                                |
-| `loops`            | No       | How many loops each level closes between its branches. Defaults to 0.                                  |
-| `grid`             | No       | The grid of room slots, `[columns, rows]`. Defaults to `[9, 7]`.                                       |
-| `focusPiece`       | No       | The name of one piece that every level is built around instead. See [Focus piece](#focus-piece).       |
+| Field              | Required | Meaning                                                                                                    |
+| ------------------ | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `firstRooms`       | Yes      | How many rooms level 1 has, from 2 up to `maxRooms`.                                                       |
+| `roomsPerLevel`    | Yes      | How many rooms each later level adds. Zero or more.                                                        |
+| `maxRooms`         | Yes      | The most rooms a level has, from 2 up to the number of slots.                                              |
+| `roomsPerDeadEnd`  | Routes   | Lays levels out as separate routes, with one dead end for every this many rooms, rounded down. At least 1. |
+| `mainRoutePercent` | Branches | The share of a level's rooms on the main route from the start to the exit, 1 to 100. At least 2 rooms.     |
+| `sideBranchRooms`  | Branches | The most rooms a side branch runs away from the main route. At least 1.                                    |
+| `grid`             | No       | The grid of room slots, `[columns, rows]`. Defaults to `[9, 7]`.                                           |
+| `focusPiece`       | No       | The name of one piece that every level is built around instead. See [Focus piece](#focus-piece).           |
 
-The rooms grow from the centre slot of the grid, each new room opening off one room
-already placed and touching no other, so they form branching corridors.
-The start is the centre room. The main route grows first, one room after another, and
-its last room is the exit. The other rooms then grow as side branches off any room but
-the exit, none more than `sideBranchRooms` rooms from the main route. Each of the run's
-`loops` then adds one last room in an empty slot that touches exactly two rooms, with a
-door to both, so the player can walk round instead of back. Neither is
-the exit or a side branch's dead end, so the exit keeps its one door. The added rooms
-count towards the level's rooms. A seed whose exit
-the player cannot reach is skipped for the next one, up to 100 seeds, and the level
-keeps the seed it settled on. A hot reload keeps that seed, and an edit
+A run lays its levels out in one of two ways, and gives the settings of that one only:
+`roomsPerDeadEnd` for routes, or `mainRoutePercent` and `sideBranchRooms` for branches.
+
+With **routes**, the start, the exit and the dead ends each have one door. The start opens
+into a room where two or three routes split, and they meet again in the room before the
+exit. The routes share no other room and have no doors between them. A route has at least
+one room of its own, and the rest are dealt out at random, so routes differ in length. The
+dead ends open off rooms on the routes, at most one to a room. They take pieces that place
+a pickup, except the last when there are two or more, which takes any piece.
+
+The rooms left after the start, the exit and the dead ends decide how many routes a level
+has: two for 4, 6, 8 or 10, and three for 9 or for 11 or more. A run is rejected if one of
+its levels leaves any other number.
+
+With **branches**, the rooms grow from the centre slot of the grid, each new room opening
+off one room already placed and touching no other, so they form branching corridors
+without another way round. The start is the centre room. The main route grows first, one room after
+another, and its last room is the exit. The other rooms then grow as side branches off any
+room but the exit, none more than `sideBranchRooms` rooms from the main route.
+
+A seed whose exit the player cannot reach is skipped for the next one, up to 100 seeds,
+and the level keeps the seed it settled on. A hot reload keeps that seed, and an edit
 that cuts off its exit is rejected like any other failed reload.
 Each room takes a random piece of its role whose doors are exactly the room's, flipped
 if the piece allows it. The pieces are copied onto one map with neighbours sharing the
@@ -122,12 +133,10 @@ loader reads the folder in file-name order.
 {
   "roomSize": [20, 12],
   "run": {
-    "firstRooms": 6,
+    "firstRooms": 7,
     "roomsPerLevel": 3,
     "maxRooms": 18,
-    "mainRoutePercent": 60,
-    "sideBranchRooms": 2,
-    "loops": 1
+    "roomsPerDeadEnd": 5
   },
   "tileLegend": { ".": "empty", "#": "stone" }
 }

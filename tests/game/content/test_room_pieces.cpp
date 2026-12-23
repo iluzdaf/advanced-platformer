@@ -229,7 +229,7 @@ TEST_CASE("A room piece file says how a run's levels grow", "[app][content][gene
     FixtureDocument document = fixturePieces();
     document.catalog["run"] =
         tests::parseJson(R"({"grid": [5, 3], "firstRooms": 4, "roomsPerLevel": 2, "maxRooms": 9,
-                             "mainRoutePercent": 60, "sideBranchRooms": 2, "loops": 1})");
+                             "mainRoutePercent": 60, "sideBranchRooms": 2})");
 
     const advanced_platformer::RoomPieces catalog = loadFixture(document);
 
@@ -240,19 +240,51 @@ TEST_CASE("A room piece file says how a run's levels grow", "[app][content][gene
     REQUIRE(catalog.run.maxRooms == 9);
     REQUIRE(catalog.run.mainRoutePercent == 60);
     REQUIRE(catalog.run.sideBranchRooms == 2);
-    REQUIRE(catalog.run.loops == 1);
 
+    REQUIRE_FALSE(catalog.run.roomsPerDeadEnd.has_value());
     REQUIRE_FALSE(catalog.run.focusPiece.has_value());
 
     tests::eraseKey(document.catalog["run"], "grid");
-    tests::eraseKey(document.catalog["run"], "loops");
     const advanced_platformer::RoomPieces defaulted = loadFixture(document);
     REQUIRE(defaulted.run.grid.width == 9);
     REQUIRE(defaulted.run.grid.height == 7);
-    REQUIRE(defaulted.run.loops == 0);
 
     document.catalog["run"]["focusPiece"] = "hall";
     REQUIRE(loadFixture(document).run.focusPiece == "hall");
+}
+
+TEST_CASE("A room piece file can lay a run's levels out as routes", "[app][content][generation]")
+{
+    FixtureDocument document = fixturePieces();
+    document.catalog["run"] =
+        tests::parseJson(R"({"grid": [5, 5], "firstRooms": 7, "roomsPerLevel": 3, "maxRooms": 18,
+                             "roomsPerDeadEnd": 5})");
+    auto& run = document.catalog["run"];
+
+    SECTION("Every level leaves enough rooms for its routes")
+    {
+        REQUIRE(loadFixture(document).run.roomsPerDeadEnd == 5);
+    }
+    SECTION("No rooms for each dead end")
+    {
+        run["roomsPerDeadEnd"] = 0;
+        requireRejected(document, "run.roomsPerDeadEnd: expected at least 1 room");
+    }
+    SECTION("A later level whose rooms cannot make two routes")
+    {
+        run["roomsPerLevel"] = 1;
+        requireRejected(
+            document,
+            "run.roomsPerDeadEnd: a level of 8 rooms leaves 5 for its routes; expected 4, 6, or 8 "
+            "or more");
+    }
+    SECTION("Settings for a main route as well")
+    {
+        run["mainRoutePercent"] = 60;
+        requireRejected(
+            document,
+            "run.roomsPerDeadEnd: cannot be used with mainRoutePercent or sideBranchRooms");
+    }
 }
 
 TEST_CASE("A room piece file rejects runs it cannot build", "[app][content][generation]")
@@ -306,11 +338,6 @@ TEST_CASE("A room piece file rejects runs it cannot build", "[app][content][gene
     {
         run["sideBranchRooms"] = 0;
         requireRejected(document, "run.sideBranchRooms: expected at least 1 room");
-    }
-    SECTION("Fewer than no loops")
-    {
-        run["loops"] = -1;
-        requireRejected(document, "run.loops: expected zero or more loops");
     }
     SECTION("An empty grid")
     {

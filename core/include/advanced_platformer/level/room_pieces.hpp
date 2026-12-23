@@ -65,9 +65,13 @@ namespace advanced_platformer
         int maxRooms = 0;
         int mainRoutePercent = 0;
         int sideBranchRooms = 0;
-        int loops = 0;
+        std::optional<int> roomsPerDeadEnd;
         std::optional<std::string> focusPiece;
     };
+
+    int deadEndsIn(int roomCount, int roomsPerDeadEnd);
+    int routeRoomsIn(int roomCount, int roomsPerDeadEnd);
+    int routesThrough(int routeRooms);
 
     struct RoomPieces
     {

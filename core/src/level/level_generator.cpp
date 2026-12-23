@@ -2,12 +2,13 @@
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <format>
 #include <iterator>
 #include <limits>
+#include <numeric>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -61,6 +62,7 @@ namespace advanced_platformer
             Cell grid;
             RoomDoors doors;
             int branch = 0;
+            bool treasure = false;
         };
 
         struct RoomLayout
@@ -161,97 +163,13 @@ namespace advanced_platformer
             return true;
         }
 
-        std::vector<RoomSide> sidesWithRooms(const std::vector<RoomSlot>& rooms, Cell grid)
-        {
-            std::vector<RoomSide> sides;
-            std::ranges::copy_if(
-                AllSides,
-                std::back_inserter(sides),
-                [&](RoomSide side) { return roomAt(rooms, stepTowards(grid, side)); });
-            return sides;
-        }
-
-        std::vector<RoomSlot>::iterator roomTowards(
-            std::vector<RoomSlot>& rooms,
-            Cell grid,
-            RoomSide side)
-        {
-            return std::ranges::find(rooms, stepTowards(grid, side), &RoomSlot::grid);
-        }
-
-        bool canCloseLoop(std::vector<RoomSlot>& rooms, Cell grid, std::size_t exit)
-        {
-            if (roomAt(rooms, grid) || placedNeighbours(rooms, grid) != 2)
-            {
-                return false;
-            }
-            return std::ranges::all_of(
-                sidesWithRooms(rooms, grid),
-                [&](RoomSide side)
-                {
-                    const auto room = roomTowards(rooms, grid, side);
-                    const bool start = room == rooms.begin();
-                    return room->grid != rooms[exit].grid &&
-                           (start || std::popcount(room->doors.bits) > 1);
-                });
-        }
-
-        bool closeLoop(
-            GridSize grid,
-            std::vector<RoomSlot>& rooms,
-            std::size_t exit,
-            LevelRandom& random)
-        {
-            std::vector<Cell> closing;
-            for (int row = 0; row < grid.height; ++row)
-            {
-                for (int column = 0; column < grid.width; ++column)
-                {
-                    if (canCloseLoop(rooms, {column, row}, exit))
-                    {
-                        closing.push_back({column, row});
-                    }
-                }
-            }
-            if (closing.empty())
-            {
-                return false;
-            }
-            RoomSlot room{.grid = closing[randomBelow(random, closing.size())]};
-            for (const RoomSide side : sidesWithRooms(rooms, room.grid))
-            {
-                room.doors = withDoor(room.doors, side);
-                const auto neighbour = roomTowards(rooms, room.grid, side);
-                neighbour->doors = withDoor(neighbour->doors, oppositeOf(side));
-            }
-            rooms.push_back(room);
-            return true;
-        }
-
-        bool closeLoops(
-            GridSize grid,
-            std::vector<RoomSlot>& rooms,
-            int loops,
-            std::size_t exit,
-            LevelRandom& random)
-        {
-            for (int loop = 0; loop < loops; ++loop)
-            {
-                if (!closeLoop(grid, rooms, exit, random))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-
         int mainRouteRooms(const RunSettings& run, int roomCount)
         {
             const int share = ((roomCount * run.mainRoutePercent) + 50) / 100;
-            return std::clamp(share, 2, std::max(2, roomCount - run.loops));
+            return std::clamp(share, 2, roomCount);
         }
 
-        RoomLayout layoutRooms(const RunSettings& run, int roomCount, LevelRandom& random)
+        RoomLayout layoutBranches(const RunSettings& run, int roomCount, LevelRandom& random)
         {
             const GridSize grid = run.grid;
             if (roomCount < 2 || roomCount > grid.width * grid.height)
@@ -271,22 +189,277 @@ namespace advanced_platformer
                     continue;
                 }
                 const std::size_t exit = rooms.size() - 1;
-                if (growSideBranches(
-                        grid, rooms, roomCount - run.loops, run.sideBranchRooms, exit, random) &&
-                    closeLoops(grid, rooms, run.loops, exit, random))
+                if (growSideBranches(grid, rooms, roomCount, run.sideBranchRooms, exit, random))
                 {
                     return {.grid = grid, .rooms = std::move(rooms), .exit = exit};
                 }
             }
             throw std::invalid_argument(
                 std::format(
-                    "Could not grow {} rooms with a {}-room main route and {} closed loops "
-                    "in a {} by {} grid",
+                    "Could not grow {} rooms with a {}-room main route in a {} by {} grid",
                     roomCount,
                     routeRooms,
-                    run.loops,
                     grid.width,
                     grid.height));
+        }
+
+        int roomsApart(Cell first, Cell second)
+        {
+            return std::abs(first.x - second.x) + std::abs(first.y - second.y);
+        }
+
+        std::vector<RoomSide> openSides(
+            GridSize grid,
+            const std::vector<RoomSlot>& rooms,
+            Cell from,
+            Cell to,
+            int roomsLeft)
+        {
+            std::vector<RoomSide> open;
+            std::ranges::copy_if(
+                AllSides,
+                std::back_inserter(open),
+                [&](RoomSide side)
+                {
+                    const Cell next = stepTowards(from, side);
+                    return contains(grid, next) && !roomAt(rooms, next) &&
+                           roomsApart(next, to) <= roomsLeft;
+                });
+            return open;
+        }
+
+        void openDoorBetween(RoomSlot& first, RoomSlot& second)
+        {
+            for (const RoomSide side : AllSides)
+            {
+                if (stepTowards(first.grid, side) == second.grid)
+                {
+                    first.doors = withDoor(first.doors, side);
+                    second.doors = withDoor(second.doors, oppositeOf(side));
+                }
+            }
+        }
+
+        bool joinWithRooms(
+            GridSize grid,
+            std::vector<RoomSlot>& rooms,
+            std::size_t from,
+            std::size_t to,
+            int newRooms,
+            LevelRandom& random)
+        {
+            std::size_t last = from;
+            for (int left = newRooms; left > 0; --left)
+            {
+                const std::vector<RoomSide> open =
+                    openSides(grid, rooms, rooms[last].grid, rooms[to].grid, left);
+                if (open.empty())
+                {
+                    return false;
+                }
+                addRoom(rooms, last, open[randomBelow(random, open.size())], 0);
+                last = rooms.size() - 1;
+            }
+            openDoorBetween(rooms[last], rooms[to]);
+            return roomsApart(rooms[last].grid, rooms[to].grid) == 1;
+        }
+
+        std::vector<int> routeLengths(int routeRooms, LevelRandom& random)
+        {
+            constexpr int SharedRooms = 2;
+            const int routes = routesThrough(routeRooms);
+            const int rooms = routeRooms - SharedRooms;
+            const bool even =
+                routes == 2 ? rooms > 2 && randomBelow(random, 2) == 0 : rooms % 2 == 0;
+            std::vector<int> lengths(static_cast<std::size_t>(routes), even ? 2 : 1);
+            int left = rooms - (routes * lengths.front());
+            while (left > 0)
+            {
+                lengths[randomBelow(random, lengths.size())] += 2;
+                left -= 2;
+            }
+            return lengths;
+        }
+
+        std::vector<Cell> meetingCells(
+            GridSize grid,
+            const std::vector<RoomSlot>& rooms,
+            Cell from,
+            int shortestRoute)
+        {
+            std::vector<Cell> cells;
+            for (int row = 0; row < grid.height; ++row)
+            {
+                for (int column = 0; column < grid.width; ++column)
+                {
+                    const Cell cell{column, row};
+                    const int between = roomsApart(from, cell) - 1;
+                    if (between > 0 && between <= shortestRoute &&
+                        (shortestRoute - between) % 2 == 0 && !roomAt(rooms, cell))
+                    {
+                        cells.push_back(cell);
+                    }
+                }
+            }
+            return cells;
+        }
+
+        bool addRoomBeside(
+            GridSize grid,
+            std::vector<RoomSlot>& rooms,
+            std::size_t parent,
+            LevelRandom& random)
+        {
+            const RoomSide side = AllSides[randomBelow(random, AllSides.size())];
+            const Cell cell = stepTowards(rooms[parent].grid, side);
+            if (!contains(grid, cell) || roomAt(rooms, cell))
+            {
+                return false;
+            }
+            addRoom(rooms, parent, side, 0);
+            return true;
+        }
+
+        constexpr std::size_t RouteSplit = 1;
+        constexpr std::size_t RouteMeeting = 2;
+        constexpr std::size_t RouteExit = 3;
+
+        bool growRoutes(
+            GridSize grid,
+            std::vector<RoomSlot>& rooms,
+            int routeRooms,
+            LevelRandom& random)
+        {
+            const std::vector<int> lengths = routeLengths(routeRooms, random);
+            const auto column = randomBelow(random, static_cast<std::size_t>(grid.width));
+            const auto row = randomBelow(random, static_cast<std::size_t>(grid.height));
+            rooms.push_back({.grid = {static_cast<int>(column), static_cast<int>(row)}});
+            if (!addRoomBeside(grid, rooms, 0, random))
+            {
+                return false;
+            }
+            const std::vector<Cell> meetings =
+                meetingCells(grid, rooms, rooms[RouteSplit].grid, std::ranges::min(lengths));
+            if (meetings.empty())
+            {
+                return false;
+            }
+            rooms.push_back({.grid = meetings[randomBelow(random, meetings.size())]});
+            return addRoomBeside(grid, rooms, RouteMeeting, random) &&
+                   std::ranges::all_of(
+                       lengths,
+                       [&](int length)
+                       {
+                           return joinWithRooms(
+                               grid, rooms, RouteSplit, RouteMeeting, length, random);
+                       });
+        }
+
+        bool treasurePieceFits(const RoomPieces& roomPieces, RoomDoors doors)
+        {
+            return std::ranges::any_of(
+                roomPieces.pieces,
+                [&](const RoomPiece& piece)
+                {
+                    return piece.role != RoomRole::Start && piece.role != RoomRole::Exit &&
+                           !piece.pickups.empty() &&
+                           (piece.doors == doors ||
+                            (piece.mirror && mirroredDoors(piece.doors) == doors));
+                });
+        }
+
+        struct RoomWall
+        {
+            std::size_t room = 0;
+            RoomSide side = RoomSide::Left;
+        };
+
+        bool addDeadEnd(
+            const RoomPieces& roomPieces,
+            std::vector<RoomSlot>& rooms,
+            std::vector<std::size_t>& parents,
+            bool treasure,
+            LevelRandom& random)
+        {
+            std::vector<RoomWall> walls;
+            for (const std::size_t room : parents)
+            {
+                for (const RoomSide side : AllSides)
+                {
+                    if (canAdd(roomPieces.run.grid, rooms, stepTowards(rooms[room].grid, side)) &&
+                        (!treasure ||
+                         treasurePieceFits(roomPieces, withDoor({}, oppositeOf(side)))))
+                    {
+                        walls.push_back({room, side});
+                    }
+                }
+            }
+            if (walls.empty())
+            {
+                return false;
+            }
+            const RoomWall wall = walls[randomBelow(random, walls.size())];
+            addRoom(rooms, wall.room, wall.side, 1);
+            rooms.back().treasure = treasure;
+            std::erase(parents, wall.room);
+            return true;
+        }
+
+        bool addDeadEnds(
+            const RoomPieces& roomPieces,
+            std::vector<RoomSlot>& rooms,
+            int deadEnds,
+            LevelRandom& random)
+        {
+            std::vector<std::size_t> parents(rooms.size() - RouteExit - 1);
+            std::iota(parents.begin(), parents.end(), RouteExit + 1);
+            const int treasures = std::max(1, deadEnds - 1);
+            for (int deadEnd = 0; deadEnd < deadEnds; ++deadEnd)
+            {
+                if (!addDeadEnd(roomPieces, rooms, parents, deadEnd < treasures, random))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        RoomLayout layoutRoutes(
+            const RoomPieces& roomPieces,
+            int roomsPerDeadEnd,
+            int roomCount,
+            LevelRandom& random)
+        {
+            constexpr int RouteAttempts = 20000;
+            const GridSize grid = roomPieces.run.grid;
+            const int deadEnds = deadEndsIn(roomCount, roomsPerDeadEnd);
+            const int routeRooms = routeRoomsIn(roomCount, roomsPerDeadEnd);
+            const int attempts = routesThrough(routeRooms) > 0 ? RouteAttempts : 0;
+            for (int attempt = 0; attempt < attempts; ++attempt)
+            {
+                std::vector<RoomSlot> rooms;
+                if (growRoutes(grid, rooms, routeRooms, random) &&
+                    addDeadEnds(roomPieces, rooms, deadEnds, random))
+                {
+                    return {.grid = grid, .rooms = std::move(rooms), .exit = RouteExit};
+                }
+            }
+            throw std::invalid_argument(
+                std::format(
+                    "Could not lay out {} rooms as separate routes with {} dead ends in a {} by {} "
+                    "grid",
+                    roomCount,
+                    deadEnds,
+                    grid.width,
+                    grid.height));
+        }
+
+        RoomLayout layoutRooms(const RoomPieces& roomPieces, int roomCount, LevelRandom& random)
+        {
+            const RunSettings& run = roomPieces.run;
+            return run.roomsPerDeadEnd.has_value()
+                       ? layoutRoutes(roomPieces, *run.roomsPerDeadEnd, roomCount, random)
+                       : layoutBranches(run, roomCount, random);
         }
 
         std::string doorNames(RoomDoors doors)
@@ -313,7 +486,7 @@ namespace advanced_platformer
             {
                 return "exit";
             }
-            return "corridor, shaft or arena";
+            return layout.rooms[room].treasure ? "treasure" : "corridor, shaft or arena";
         }
 
         bool roleFits(RoomRole role, std::size_t room, const RoomLayout& layout)
@@ -339,7 +512,8 @@ namespace advanced_platformer
             for (std::size_t piece = 0; piece < roomPieces.pieces.size(); ++piece)
             {
                 const RoomPiece& candidate = roomPieces.pieces[piece];
-                if (!roleFits(candidate.role, room, layout))
+                if (!roleFits(candidate.role, room, layout) ||
+                    (layout.rooms[room].treasure && candidate.pickups.empty()))
                 {
                     continue;
                 }
@@ -657,7 +831,7 @@ namespace advanced_platformer
                 throw std::invalid_argument(std::format("{}: {}", levelName, error.what()));
             }
         }
-        const RoomLayout layout = layoutRooms(roomPieces.run, roomCount, random);
+        const RoomLayout layout = layoutRooms(roomPieces, roomCount, random);
         std::vector<RoomChoice> choices;
         try
         {
