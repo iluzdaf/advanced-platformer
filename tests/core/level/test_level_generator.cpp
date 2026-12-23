@@ -9,6 +9,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "advanced_platformer/level/level_generator.hpp"
@@ -196,6 +197,234 @@ TEST_CASE("Side branches grow no longer than the run allows", "[app][content][ge
     REQUIRE_THROWS_WITH(
         advanced_platformer::generateLevel(fixtureCatalog({9, 1}, 7, 50, 2), 1, 1, "pieces.json"),
         "Could not grow 7 rooms with a 4-room main route in a 9 by 1 grid");
+}
+
+namespace
+{
+    constexpr int RoomsPerDeadEnd = 5;
+    constexpr const char* TreasurePiece = "treasure";
+
+    RoomPieces routeCatalog(int rooms, advanced_platformer::GridSize grid = {9, 7})
+    {
+        using advanced_platformer::RoomRole;
+        RoomPieces catalog = fixtureCatalog(grid, rooms);
+        catalog.run.roomsPerDeadEnd = RoomsPerDeadEnd;
+        const std::vector<advanced_platformer::RoomPiece> fixtures = catalog.pieces;
+        catalog.pieces.clear();
+        for (const RoomRole role : {RoomRole::Start, RoomRole::Exit, RoomRole::Corridor})
+        {
+            advanced_platformer::RoomPiece piece =
+                *std::ranges::find(fixtures, role, &advanced_platformer::RoomPiece::role);
+            piece.mirror = false;
+            piece.pickups.clear();
+            for (std::uint8_t bits = 1; bits < 16; ++bits)
+            {
+                piece.name = std::format("{}_{}", static_cast<int>(role), bits);
+                piece.doors.bits = bits;
+                catalog.pieces.push_back(piece);
+            }
+        }
+        advanced_platformer::RoomPiece treasure = catalog.pieces.back();
+        treasure.name = TreasurePiece;
+        treasure.doors = advanced_platformer::withDoor({}, advanced_platformer::RoomSide::Down);
+        treasure.pickups.push_back(
+            {.id = "prize", .definitionName = "medicine_box", .spawn = {3, 4}});
+        catalog.pieces.push_back(treasure);
+        return catalog;
+    }
+
+    std::vector<std::vector<std::size_t>> joinedRooms(
+        const RoomPieces& catalog,
+        const GeneratedLevel& level)
+    {
+        using advanced_platformer::RoomSide;
+        std::vector<std::vector<std::size_t>> joined(level.rooms.size());
+        for (std::size_t room = 0; room < level.rooms.size(); ++room)
+        {
+            const Cell origin = level.rooms[room].origin;
+            const auto doors =
+                std::ranges::find(
+                    catalog.pieces, level.rooms[room].piece, &advanced_platformer::RoomPiece::name)
+                    ->doors;
+            for (const RoomSide side :
+                 {RoomSide::Left, RoomSide::Right, RoomSide::Up, RoomSide::Down})
+            {
+                const Cell step = advanced_platformer::stepTowards({0, 0}, side);
+                const Cell beside{
+                    origin.x + (step.x * (catalog.roomSize.width - 1)),
+                    origin.y + (step.y * (catalog.roomSize.height - 1))};
+                const auto other = std::ranges::find(
+                    level.rooms, beside, &advanced_platformer::GeneratedRoom::origin);
+                if (advanced_platformer::hasDoor(doors, side) && other != level.rooms.end())
+                {
+                    joined[room].push_back(static_cast<std::size_t>(other - level.rooms.begin()));
+                }
+            }
+        }
+        return joined;
+    }
+
+    std::size_t exitRoom(const RoomPieces& catalog, const GeneratedLevel& level)
+    {
+        const auto isExit = [&](const advanced_platformer::GeneratedRoom& room)
+        {
+            return std::ranges::find(
+                       catalog.pieces, room.piece, &advanced_platformer::RoomPiece::name)
+                       ->role == advanced_platformer::RoomRole::Exit;
+        };
+        return static_cast<std::size_t>(
+            std::ranges::find_if(level.rooms, isExit) - level.rooms.begin());
+    }
+
+    std::vector<std::set<std::size_t>> routesToExit(
+        const RoomPieces& catalog,
+        const GeneratedLevel& level)
+    {
+        const auto joined = joinedRooms(catalog, level);
+        const std::size_t split = joined.front().front();
+        const std::size_t meeting = joined[exitRoom(catalog, level)].front();
+        std::vector<std::set<std::size_t>> routes;
+        for (const std::size_t first : joined[split])
+        {
+            if (first == 0)
+            {
+                continue;
+            }
+            std::set<std::size_t> route;
+            std::size_t previous = split;
+            std::size_t room = first;
+            while (room != meeting)
+            {
+                REQUIRE(route.insert(room).second);
+                const auto next = std::ranges::find_if(
+                    joined[room],
+                    [&](std::size_t other)
+                    { return other != previous && joined[other].size() > 1; });
+                REQUIRE(next != joined[room].end());
+                previous = room;
+                room = *next;
+            }
+            routes.push_back(route);
+        }
+        return routes;
+    }
+}
+
+TEST_CASE(
+    "A level laid out as routes has two or three to its exit that share no room between",
+    "[app][content][generation]")
+{
+    struct Example
+    {
+        int rooms;
+        std::size_t routes;
+    };
+
+    for (const Example example : {Example{7, 2}, Example{10, 2}, Example{13, 3}, Example{18, 3}})
+    {
+        const RoomPieces catalog = routeCatalog(example.rooms);
+        for (std::uint32_t seed = 1; seed <= 20; ++seed)
+        {
+            const GeneratedLevel level =
+                advanced_platformer::generateLevel(catalog, 1, seed, "pieces.json");
+            INFO(example.rooms << " rooms, seed " << seed);
+
+            REQUIRE(std::cmp_equal(level.rooms.size(), example.rooms));
+            const std::vector<std::set<std::size_t>> routes = routesToExit(catalog, level);
+            REQUIRE(routes.size() == example.routes);
+            std::set<std::size_t> together;
+            std::size_t separately = 0;
+            for (const std::set<std::size_t>& route : routes)
+            {
+                REQUIRE_FALSE(route.empty());
+                together.insert(route.begin(), route.end());
+                separately += route.size();
+            }
+            REQUIRE(together.size() == separately);
+        }
+    }
+}
+
+TEST_CASE("Routes to the exit differ in length", "[app][content][generation]")
+{
+    const RoomPieces catalog = routeCatalog(18);
+    std::set<std::size_t> lengths;
+    for (std::uint32_t seed = 1; seed <= 20; ++seed)
+    {
+        for (const std::set<std::size_t>& route : routesToExit(
+                 catalog, advanced_platformer::generateLevel(catalog, 1, seed, "pieces.json")))
+        {
+            lengths.insert(route.size());
+        }
+    }
+    REQUIRE(lengths.size() > 1);
+}
+
+TEST_CASE(
+    "The start, exit and dead ends off the routes have one door each",
+    "[app][content][generation]")
+{
+    for (const int rooms : {7, 10, 13, 18})
+    {
+        const RoomPieces catalog = routeCatalog(rooms);
+        for (std::uint32_t seed = 1; seed <= 20; ++seed)
+        {
+            const GeneratedLevel level =
+                advanced_platformer::generateLevel(catalog, 1, seed, "pieces.json");
+            INFO(rooms << " rooms, seed " << seed);
+
+            const auto joined = joinedRooms(catalog, level);
+            REQUIRE(joined.front().size() == 1);
+            REQUIRE(joined[exitRoom(catalog, level)].size() == 1);
+            const auto ends =
+                std::ranges::count(joined, std::size_t{1}, &std::vector<std::size_t>::size);
+            REQUIRE(ends == 2 + (rooms / RoomsPerDeadEnd));
+        }
+    }
+}
+
+TEST_CASE(
+    "All but the last of several dead ends off the routes hold a pickup",
+    "[app][content][generation]")
+{
+    for (const int rooms : {7, 10, 18})
+    {
+        const RoomPieces catalog = routeCatalog(rooms);
+        const int deadEnds = rooms / RoomsPerDeadEnd;
+        for (std::uint32_t seed = 1; seed <= 20; ++seed)
+        {
+            const GeneratedLevel level =
+                advanced_platformer::generateLevel(catalog, 1, seed, "pieces.json");
+            INFO(rooms << " rooms, seed " << seed);
+
+            REQUIRE(std::cmp_greater_equal(level.pickups.size(), std::max(1, deadEnds - 1)));
+            REQUIRE(
+                std::ranges::count(
+                    level.rooms, TreasurePiece, &advanced_platformer::GeneratedRoom::piece) ==
+                std::ssize(level.pickups));
+        }
+    }
+}
+
+TEST_CASE("A level fails to generate when its routes do not fit", "[app][content][generation]")
+{
+    REQUIRE_THROWS_WITH(
+        advanced_platformer::generateLevel(routeCatalog(7, {9, 1}), 1, 1, "pieces.json"),
+        "Could not lay out 7 rooms as separate routes with 1 dead ends in a 9 by 1 grid");
+    REQUIRE_THROWS_WITH(
+        advanced_platformer::generateLevel(routeCatalog(8), 1, 1, "pieces.json"),
+        "Could not lay out 8 rooms as separate routes with 1 dead ends in a 9 by 7 grid");
+}
+
+TEST_CASE("A level's rooms decide how many routes it has", "[app][content][generation]")
+{
+    REQUIRE(advanced_platformer::routeRoomsIn(13, 5) == 9);
+    REQUIRE(advanced_platformer::routesThrough(4) == 2);
+    REQUIRE(advanced_platformer::routesThrough(5) == 0);
+    REQUIRE(advanced_platformer::routesThrough(7) == 0);
+    REQUIRE(advanced_platformer::routesThrough(9) == 3);
+    REQUIRE(advanced_platformer::routesThrough(10) == 2);
+    REQUIRE(advanced_platformer::routesThrough(12) == 3);
 }
 
 TEST_CASE("A mirrored piece flips its placements with its map", "[app][content][generation]")

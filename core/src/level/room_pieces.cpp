@@ -88,4 +88,28 @@ namespace advanced_platformer
         }
         return "unknown";
     }
+
+    int deadEndsIn(int roomCount, int roomsPerDeadEnd)
+    {
+        return roomCount / roomsPerDeadEnd;
+    }
+
+    int routeRoomsIn(int roomCount, int roomsPerDeadEnd)
+    {
+        constexpr int StartAndExit = 2;
+        return roomCount - StartAndExit - deadEndsIn(roomCount, roomsPerDeadEnd);
+    }
+
+    int routesThrough(int routeRooms)
+    {
+        constexpr int FewestForTwo = 4;
+        constexpr int FewestForThreeOdd = 9;
+        constexpr int FewestForThreeEven = 12;
+        const bool even = routeRooms % 2 == 0;
+        if (routeRooms >= (even ? FewestForThreeEven : FewestForThreeOdd))
+        {
+            return 3;
+        }
+        return even && routeRooms >= FewestForTwo ? 2 : 0;
+    }
 }
